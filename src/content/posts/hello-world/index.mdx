@@ -4,15 +4,8 @@ date: 2026-12-02
 description: "An example post showing optimized images, galleries, and video embedding."
 tags: ["guide", "demo"]
 ---
-import Figure from '../../../components/Figure.astro';
-import Gallery from '../../../components/Gallery.astro';
-import Video from '../../../components/Video.astro';
-import Callout from '../../../components/Callout.astro';
-import sample1 from './sample-1.svg';
-import sample2 from './sample-2.svg';
-import sample3 from './sample-3.svg';
 
-This is a minimal, fast-rendering static blog built with **Astro**, **MDX**, and **Bun** inside a **Nix shell**[^1]. It uses native View Transitions and hover prefetching so page navigation feels instant.
+This is a minimal, fast-rendering static blog built with **Next.js**, **MDX**, and **Bun** inside a **Nix shell**[^1]. It uses static export, native View Transitions, and `<Link>` prefetching so page navigation feels instant.
 
 [^1]: Hover or tap footnotes like this to read them in a floating popover without jumping to the bottom of the page.
 
@@ -22,15 +15,15 @@ This is a minimal, fast-rendering static blog built with **Astro**, **MDX**, and
 
 ## Single Image (Figure)
 
-<Figure src={sample1} alt="Blue circle sample" caption="A captioned figure co-located with this post." />
+<Figure src="/posts/hello-world/sample-1.svg" alt="Blue circle sample" caption="A captioned figure co-located with this post." />
 
 ## Image Gallery
 
 <Gallery
   images={[
-    { src: sample1, alt: 'Sample 1' },
-    { src: sample2, alt: 'Sample 2' },
-    { src: sample3, alt: 'Sample 3' },
+    { src: '/posts/hello-world/sample-1.svg', alt: 'Sample 1' },
+    { src: '/posts/hello-world/sample-2.svg', alt: 'Sample 2' },
+    { src: '/posts/hello-world/sample-3.svg', alt: 'Sample 3' },
   ]}
   cols={3}
   caption="Responsive 3-column gallery (click any image to open full size)."

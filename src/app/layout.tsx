@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { SiteHeader } from '@/components/SiteHeader';
+import { SiteFooter } from '@/components/SiteFooter';
+import { Lightbox } from '@/components/Lightbox';
+import { SearchModal } from '@/components/SearchModal';
+import { siteConfig } from '@/config/site';
+import { getSiteUrl, withBase } from '@/utils/url';
+import './globals.css';
+
+const siteUrl = getSiteUrl();
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: siteConfig.title,
+    template: `%s | ${siteConfig.title}`,
+  },
+  description: siteConfig.description,
+  icons: {
+    icon: withBase('/favicon.svg'),
+  },
+  alternates: {
+    types: {
+      'application/rss+xml': [{ url: withBase('/rss.xml'), title: siteConfig.title }],
+    },
+  },
+  openGraph: {
+    title: siteConfig.title,
+    description: siteConfig.description,
+    type: 'website',
+  },
+};
+
+export default function RootLayout({ children }: { readonly children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+        <SiteHeader />
+        <main id="main-content">{children}</main>
+        <SiteFooter />
+        <Lightbox />
+        <SearchModal />
+      </body>
+    </html>
+  );
+}

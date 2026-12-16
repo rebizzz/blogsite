@@ -1,0 +1,31 @@
+import Link from 'next/link';
+import { formatDate, type Post } from '@/lib/content';
+
+interface PostListProps {
+  readonly posts: readonly Post[];
+  readonly showDescription?: boolean;
+}
+
+export function PostList({ posts, showDescription = false }: PostListProps) {
+  return (
+    <ul className="post-list">
+      {posts.map((post) => (
+        <li key={post.slug}>
+          <Link
+            className="post-list-title"
+            href={`/posts/${post.slug}/`}
+            style={{ viewTransitionName: `post-title-${post.slug}` }}
+          >
+            {post.meta.title}
+          </Link>
+          <div className="post-list-meta">
+            {formatDate(post.meta.date)} · {post.readingTime} min read
+          </div>
+          {showDescription && post.meta.description && (
+            <p className="post-list-desc">{post.meta.description}</p>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

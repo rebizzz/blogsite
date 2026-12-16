@@ -9,7 +9,7 @@ export const siteConfig = {
     { label: 'RSS', href: '/rss.xml' },
   ],
   analytics: {
-    /** Set PUBLIC_COUNTER_API_URL to your deployed workers/visitor-counter.ts URL. */
-    counterApiUrl: import.meta.env.PUBLIC_COUNTER_API_URL ?? '',
+    /** Set NEXT_PUBLIC_COUNTER_API_URL to your deployed workers/visitor-counter.ts URL. */
+    counterApiUrl: process.env.NEXT_PUBLIC_COUNTER_API_URL ?? '',
   },
 } as const;
