@@ -5,6 +5,7 @@ import { PostEnhancements } from '@/components/PostEnhancements';
 import { PostNav } from '@/components/PostNav';
 import { TableOfContents } from '@/components/TableOfContents';
 import { VisitorCounter } from '@/components/VisitorCounter';
+import { siteConfig } from '@/config/site';
 import { formatDate, getPostBySlug, getPublishedPosts } from '@/lib/content';
 import { MdxContent } from '@/lib/mdx';
 import { getSiteUrl, withBase } from '@/utils/url';
@@ -54,8 +55,30 @@ export default async function PostPage({ params }: PostPageProps) {
   const prevPost = index < posts.length - 1 ? posts[index + 1] : null;
   const nextPost = index > 0 ? posts[index - 1] : null;
 
+  const origin = getSiteUrl();
+  const postUrl = new URL(withBase(`/posts/${post.slug}/`), origin).href;
+  const ogUrl = new URL(withBase(`/og/${post.slug}.png`), origin).href;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.meta.title,
+    datePublished: post.meta.date.toISOString(),
+    description: post.meta.description,
+    image: ogUrl,
+    url: postUrl,
+    author: {
+      '@type': 'Person',
+      name: siteConfig.author,
+    },
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="reading-progress" aria-hidden="true" />
 
       <article data-pagefind-body="">
@@ -83,6 +106,10 @@ export default async function PostPage({ params }: PostPageProps) {
         )}
 
         <PostNav prevPost={prevPost} nextPost={nextPost} />
+
+        <div className="post-back">
+          <Link href="/posts/">&gt; cd ..</Link>
+        </div>
       </article>
 
       <PostEnhancements />

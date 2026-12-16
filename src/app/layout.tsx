@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { BackToTop } from '@/components/BackToTop';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { Lightbox } from '@/components/Lightbox';
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           <PageTransition>{children}</PageTransition>
         </main>
         <SiteFooter />
+        <BackToTop />
         <Lightbox />
         <SearchModal />
       </body>

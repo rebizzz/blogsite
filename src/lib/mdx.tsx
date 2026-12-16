@@ -1,3 +1,5 @@
+import type { AnchorHTMLAttributes } from 'react';
+import Link from 'next/link';
 import { MDXRemote } from 'next-mdx-remote/rsc';
 import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
@@ -7,7 +9,30 @@ import { Figure } from '@/components/Figure';
 import { Gallery } from '@/components/Gallery';
 import { Video } from '@/components/Video';
 
+function MdxLink({ href = '', children, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement>) {
+  if (href.startsWith('/')) {
+    return (
+      <Link href={href} {...rest}>
+        {children}
+      </Link>
+    );
+  }
+  if (href.startsWith('#')) {
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
+      {children}
+    </a>
+  );
+}
+
 const mdxComponents = {
+  a: MdxLink,
   Callout,
   Figure,
   Gallery,

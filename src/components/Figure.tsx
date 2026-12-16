@@ -6,6 +6,7 @@ interface FigureProps {
   readonly caption?: string;
   readonly priority?: boolean;
   readonly lightbox?: boolean;
+  readonly wide?: boolean;
 }
 
 export function Figure({
@@ -14,6 +15,7 @@ export function Figure({
   caption,
   priority = false,
   lightbox = true,
+  wide = false,
 }: FigureProps) {
   const resolvedSrc = withBase(src);
   const loading = priority ? 'eager' : 'lazy';
@@ -30,7 +32,7 @@ export function Figure({
   );
 
   return (
-    <figure className="figure">
+    <figure className={`figure${wide ? ' figure-wide' : ''}`}>
       {lightbox ? (
         <button
           type="button"
