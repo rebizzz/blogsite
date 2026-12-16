@@ -1,9 +1,12 @@
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 
+const rawSite = (process.env.SITE_URL || process.env.CF_PAGES_URL || 'https://example.com').trim();
+const site = /^https?:\/\//i.test(rawSite) ? rawSite : `https://${rawSite}`;
+
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://example.com',
-  base: process.env.BASE_PATH || undefined,
+  site,
+  base: process.env.BASE_PATH?.trim() || undefined,
   output: 'static',
   compressHTML: true,
   build: {
