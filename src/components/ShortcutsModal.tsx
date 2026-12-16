@@ -15,6 +15,7 @@ const SHORTCUTS = [
     { keys: 'g n', desc: 'Go to Notes' },
     { keys: 'g a', desc: 'Go to Archive' },
     { keys: 'g t', desc: 'Go to Tags' },
+    { keys: 'g l', desc: 'Go to Terminal (Linux VM)' },
   ]},
   { group: 'Lists & Reading', items: [
     { keys: 'j / k', desc: 'Next / previous post in list' },

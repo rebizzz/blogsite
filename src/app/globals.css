@@ -1838,6 +1838,104 @@ dialog.search-modal[open]::backdrop {
   border-color: var(--muted);
 }
 
+/* Live Linux Terminal */
+.terminal-shell {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.terminal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terminal-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.terminal-dot.is-booting {
+  background: #d0a215;
+}
+
+.terminal-dot.is-ready {
+  background: #10b981;
+}
+
+.terminal-dot.is-error {
+  background: #d14d41;
+}
+
+.terminal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.terminal-body {
+  height: 440px;
+  padding: 0.65rem 0.75rem;
+}
+
+.terminal-body .xterm {
+  height: 100%;
+}
+
+.terminal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.terminal-chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.terminal-chip:hover:not(:disabled) {
+  color: var(--fg);
+  border-color: var(--muted);
+}
+
+.terminal-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   html {

@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: '/notes/', label: 'Notes' },
   { href: '/archive/', label: 'Archive' },
   { href: '/tags/', label: 'Tags' },
+  { href: '/terminal/', label: 'Terminal' },
   { href: '/about/', label: 'About' },
 ] as const;
 

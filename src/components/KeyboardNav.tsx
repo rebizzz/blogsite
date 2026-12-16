@@ -9,6 +9,7 @@ const CHORD_ROUTES: Record<string, string> = {
   n: '/notes/',
   a: '/archive/',
   t: '/tags/',
+  l: '/terminal/',
 };
 
 /** Lightweight Vim/Linux keyboard navigation (`gh`/`gp`/`gn`/`ga`/`gt`, `gg`/`G`, `j`/`k`/`Enter`, `?`). */

@@ -46,6 +46,7 @@ const QUICK_LINKS: readonly SearchResultItem[] = [
   { id: 'ql-notes', url: '/notes/', title: 'Notes', excerpt: 'Short-form TILs and quick thoughts' },
   { id: 'ql-archive', url: '/archive/', title: 'Archive', excerpt: 'All posts grouped by year' },
   { id: 'ql-tags', url: '/tags/', title: 'Tags', excerpt: 'Browse posts by topic' },
+  { id: 'ql-terminal', url: '/terminal/', title: 'Terminal', excerpt: 'Boot Linux 7.x WASM shell in browser' },
   { id: 'ql-about', url: '/about/', title: 'About', excerpt: 'About this site and links' },
   { id: 'ql-now', url: '/now/', title: 'Now', excerpt: 'Current focus' },
   { id: 'ql-colophon', url: '/colophon/', title: 'Colophon', excerpt: 'How this site is built' },

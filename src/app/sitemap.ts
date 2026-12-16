@@ -8,7 +8,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = getSiteUrl();
   const [posts, tags] = await Promise.all([getPublishedPosts(), getAllTags()]);
 
-  const staticRoutes = ['/', '/posts/', '/notes/', '/archive/', '/tags/', '/about/', '/now/', '/colophon/'];
+  const staticRoutes = [
+    '/',
+    '/posts/',
+    '/notes/',
+    '/archive/',
+    '/tags/',
+    '/terminal/',
+    '/about/',
+    '/now/',
+    '/colophon/',
+  ];
 
   return [
     ...staticRoutes.map((route) => ({
