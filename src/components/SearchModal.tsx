@@ -27,6 +27,17 @@ interface PagefindModule {
 
 const BASE = getBasePath();
 
+const QUICK_LINKS: readonly SearchResultItem[] = [
+  { url: '/', title: 'Home', excerpt: 'Recent posts and overview' },
+  { url: '/posts/', title: 'Posts', excerpt: 'All published essays' },
+  { url: '/notes/', title: 'Notes', excerpt: 'Short-form TILs and quick thoughts' },
+  { url: '/archive/', title: 'Archive', excerpt: 'All posts grouped by year' },
+  { url: '/tags/', title: 'Tags', excerpt: 'Browse posts by topic' },
+  { url: '/about/', title: 'About', excerpt: 'About this site and links' },
+  { url: '/now/', title: 'Now', excerpt: 'Current focus' },
+  { url: '/colophon/', title: 'Colophon', excerpt: 'How this site is built' },
+];
+
 function toRouterPath(url: string): string {
   if (BASE && url.startsWith(BASE)) {
     return url.slice(BASE.length) || '/';
@@ -137,18 +148,20 @@ export function SearchModal() {
     router.push(url);
   };
 
+  const activeItems = state.status === 'idle' ? QUICK_LINKS : state.status === 'results' ? state.items : [];
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (state.status !== 'results' || state.items.length === 0) return;
+    if (activeItems.length === 0) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % state.items.length);
+      setActiveIndex((prev) => (prev + 1) % activeItems.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIndex((prev) => (prev - 1 + state.items.length) % state.items.length);
+      setActiveIndex((prev) => (prev - 1 + activeItems.length) % activeItems.length);
     } else if (e.key === 'Enter' && activeIndex >= 0) {
       e.preventDefault();
-      navigateTo(state.items[activeIndex].url);
+      navigateTo(activeItems[activeIndex].url);
     }
   };
 
@@ -180,9 +193,22 @@ export function SearchModal() {
         </button>
       </div>
       <ul ref={listRef} className="search-results" id="search-results" role="listbox">
-        {state.status === 'idle' && (
-          <li className="search-hint">Type to search posts and notes…</li>
-        )}
+        {state.status === 'idle' &&
+          QUICK_LINKS.map((item, idx) => (
+            <li key={item.url} role="option" aria-selected={idx === activeIndex}>
+              <a
+                href={item.url}
+                className={idx === activeIndex ? 'is-active' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo(item.url);
+                }}
+              >
+                <strong>{item.title}</strong>
+                <span>{item.excerpt}</span>
+              </a>
+            </li>
+          ))}
         {state.status === 'error' && (
           <li className="search-empty">
             Run <code>bun run build</code> to generate the search index.

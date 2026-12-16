@@ -7,6 +7,10 @@ import { PageTransition } from '@/components/PageTransition';
 import { SearchModal } from '@/components/SearchModal';
 import { siteConfig } from '@/config/site';
 import { getSiteUrl, withBase } from '@/utils/url';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
 import './globals.css';
 
 const siteUrl = getSiteUrl();
