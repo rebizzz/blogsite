@@ -35,6 +35,9 @@ export function SiteFooter() {
       <div className="footer-links">
         <Link href="/now/">/now</Link>
         <Link href="/colophon/">/colophon</Link>
+        <span className="footer-sep" aria-hidden="true">
+          |
+        </span>
         <SocialLinks />
       </div>
       <div className="footer-meta">
@@ -48,6 +51,9 @@ export function SiteFooter() {
         >
           [?]
         </button>
+        <span className="footer-sep" aria-hidden="true">
+          |
+        </span>
         <span className="page-weight" title="Exit status 0 · Approximate rendered document weight">
           [0]{weight ? ` · ${weight}` : ''}
         </span>
