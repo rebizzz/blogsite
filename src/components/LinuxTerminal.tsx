@@ -46,62 +46,39 @@ const QUICK_COMMANDS = [
   'help',
 ] as const;
 
-function isDarkActive(): boolean {
-  const explicit = document.documentElement.getAttribute('data-theme');
-  if (explicit === 'dark') return true;
-  if (explicit === 'light') return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
-function getXtermTheme(dark: boolean) {
-  return dark
-    ? {
-        background: '#100f0f',
-        foreground: '#cecdc3',
-        cursor: '#4385be',
-        cursorAccent: '#100f0f',
-        selectionBackground: 'rgba(67, 133, 190, 0.35)',
-        black: '#100f0f',
-        red: '#d14d41',
-        green: '#879a39',
-        yellow: '#d0a215',
-        blue: '#4385be',
-        magenta: '#8b7ec8',
-        cyan: '#3aa99f',
-        white: '#cecdc3',
-        brightBlack: '#878580',
-        brightWhite: '#fffcf0',
-      }
-    : {
-        background: '#fffcf0',
-        foreground: '#100f0f',
-        cursor: '#205ea6',
-        cursorAccent: '#fffcf0',
-        selectionBackground: 'rgba(32, 94, 166, 0.22)',
-        black: '#100f0f',
-        red: '#af3029',
-        green: '#66800b',
-        yellow: '#ad8301',
-        blue: '#205ea6',
-        magenta: '#5e409d',
-        cyan: '#24837b',
-        white: '#f2f0e5',
-        brightBlack: '#65645f',
-        brightWhite: '#fffcf0',
-      };
+function getXtermTheme() {
+  return {
+    background: '#141312',
+    foreground: '#cecdc3',
+    cursor: '#4385be',
+    cursorAccent: '#141312',
+    selectionBackground: 'rgba(67, 133, 190, 0.35)',
+    black: '#100f0f',
+    red: '#d14d41',
+    green: '#879a39',
+    yellow: '#d0a215',
+    blue: '#4385be',
+    magenta: '#8b7ec8',
+    cyan: '#3aa99f',
+    white: '#cecdc3',
+    brightBlack: '#878580',
+    brightBlue: '#66a0c8',
+    brightCyan: '#5abdac',
+    brightWhite: '#fffcf0',
+  };
 }
 
 function buildMotd(postCount: number, noteCount: number, tagCount: number): string {
   return [
     ``,
-    `  \x1b[1;34m${siteConfig.title}\x1b[0m \x1b[90m— Linux 7.x (unkernel wasm)\x1b[0m`,
-    `  \x1b[90m──────────────────────────────────────────────\x1b[0m`,
-    `  posts: ${postCount}  ·  notes: ${noteCount}  ·  tags: ${tagCount}  ·  mount: /mnt/blog`,
+    `  \x1b[1;36m${siteConfig.title}\x1b[0m \x1b[90m::\x1b[0m \x1b[34mLinux 7.x (unkernel wasm)\x1b[0m`,
+    `  \x1b[90m────────────────────────────────────────────────────\x1b[0m`,
+    `  \x1b[90mposts:\x1b[0m ${postCount}   \x1b[90mnotes:\x1b[0m ${noteCount}   \x1b[90mtags:\x1b[0m ${tagCount}   \x1b[90mmount:\x1b[0m /mnt/blog`,
     ``,
-    `  \x1b[34mposts\x1b[0m, \x1b[34mnotes\x1b[0m, \x1b[34mtags\x1b[0m      list blog content`,
-    `  \x1b[34mopen <slug>\x1b[0m           open post in browser`,
-    `  \x1b[34mtheme <auto|light|dark>\x1b[0m switch site theme`,
-    `  \x1b[34mneofetch\x1b[0m, \x1b[34mhelp\x1b[0m        system info & commands`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mposts\x1b[0m, \x1b[1mnotes\x1b[0m, \x1b[1mtags\x1b[0m       list site content`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mopen <slug>\x1b[0m            navigate to a post`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mtheme <auto|light|dark>\x1b[0m switch site theme`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mneofetch\x1b[0m, \x1b[1mhelp\x1b[0m         system info & all commands`,
     ``,
   ].join('\n');
 }
@@ -172,7 +149,6 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
     let disposed = false;
     let unsubOutput: (() => void) | undefined;
     let ro: ResizeObserver | undefined;
-    let mo: MutationObserver | undefined;
 
     setStatus('booting');
 
@@ -188,25 +164,17 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         const fitAddon = new FitAddon();
         const term = new Terminal({
           cursorBlink: true,
-          fontSize: 13.5,
-          lineHeight: 1.35,
+          fontSize: 14,
+          lineHeight: 1.42,
           fontFamily:
             'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
-          theme: getXtermTheme(isDarkActive()),
+          theme: getXtermTheme(),
           convertEol: true,
         });
         term.loadAddon(fitAddon);
         term.open(container);
         fitAddon.fit();
         termRef.current = term;
-
-        const syncTheme = () => {
-          term.options.theme = getXtermTheme(isDarkActive());
-        };
-        mo = new MutationObserver(syncTheme);
-        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        media.addEventListener('change', syncTheme);
 
         const motdText = buildMotd(posts.length, notes.length, tags.length);
         const plainMotd = buildPlainMotd(posts.length, notes.length, tags.length);
@@ -321,10 +289,6 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         void vm.exited.then(() => {
           if (!disposed) setStatus('exited');
         });
-
-        return () => {
-          media.removeEventListener('change', syncTheme);
-        };
       } catch (err) {
         if (!disposed) {
           setStatus('error');
@@ -337,7 +301,6 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
       disposed = true;
       unsubOutput?.();
       ro?.disconnect();
-      mo?.disconnect();
       const vm = vmRef.current;
       vmRef.current = null;
       if (vm) void vm.stop();
@@ -352,7 +315,10 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
       <div className="terminal-bar">
         <span className="terminal-title">
           <span className={`terminal-dot is-${status}`} aria-hidden="true" />
-          linux 7.x · unkernel wasm ({status})
+          <strong>
+            {siteConfig.author}@{siteConfig.title.toLowerCase().replace(/\s+/g, '-')}:~
+          </strong>
+          <span className="terminal-badge">linux 7.x · {status}</span>
         </span>
         <div className="terminal-actions">
           <button
@@ -384,6 +350,9 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
       <div ref={containerRef} className="terminal-body" />
 
       <div className="terminal-chips" aria-label="Quick commands">
+        <span className="terminal-chips-label" aria-hidden="true">
+          quick:
+        </span>
         {QUICK_COMMANDS.map((cmd) => (
           <button
             key={cmd}
