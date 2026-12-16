@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/BackToTop';
+import { KeyboardNav } from '@/components/KeyboardNav';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { Lightbox } from '@/components/Lightbox';
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
         </main>
         <SiteFooter />
         <BackToTop />
+        <KeyboardNav />
         <Lightbox />
         <SearchModal />
       </body>

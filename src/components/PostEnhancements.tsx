@@ -42,7 +42,7 @@ function initCopyButtons(container: Element): () => void {
 
   container.querySelectorAll<HTMLPreElement>('pre').forEach((pre) => {
     const host = pre.closest<HTMLElement>('figure[data-rehype-pretty-code-figure]') ?? pre;
-    if (host.querySelector('.copy-btn')) return;
+    if (host.querySelector('.code-bar') || host.querySelector('.copy-btn')) return;
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -66,7 +66,20 @@ function initCopyButtons(container: Element): () => void {
     };
 
     btn.addEventListener('click', onClick);
-    host.appendChild(btn);
+
+    if (host !== pre) {
+      const lang = pre.dataset.language || 'text';
+      const bar = document.createElement('div');
+      bar.className = 'code-bar';
+      const label = document.createElement('span');
+      label.className = 'code-lang';
+      label.textContent = `$ ${lang}`;
+      bar.append(label, btn);
+      host.insertBefore(bar, pre);
+    } else {
+      host.appendChild(btn);
+    }
+
     cleanups.push(() => {
       window.clearTimeout(resetTimer);
       btn.removeEventListener('click', onClick);
@@ -74,6 +87,40 @@ function initCopyButtons(container: Element): () => void {
   });
 
   return () => cleanups.forEach((fn) => fn());
+}
+
+function initScrollRevealFallback(container: Element): () => void {
+  if (
+    CSS.supports('animation-timeline', 'view()') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return () => {};
+  }
+
+  const selector =
+    'figure[data-rehype-pretty-code-figure], .callout, figure.figure, .gallery, .video-block, blockquote';
+  const els = [...container.querySelectorAll<HTMLElement>(selector)];
+  if (els.length === 0) return () => {};
+
+  container.classList.add('reveal-fallback');
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        (entry.target as HTMLElement).dataset.reveal = 'in';
+        io.unobserve(entry.target);
+      }
+    },
+    { threshold: 0.08, rootMargin: '0px 0px -4% 0px' },
+  );
+
+  els.forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    el.dataset.reveal = rect.top < window.innerHeight * 0.92 ? 'in' : '';
+    if (el.dataset.reveal !== 'in') io.observe(el);
+  });
+
+  return () => io.disconnect();
 }
 
 function initTocScrollSpy(): () => void {
@@ -134,11 +181,22 @@ function initFootnotePopovers(container: Element, popover: HTMLDivElement | null
     anchor.setAttribute('aria-describedby', popover.id);
 
     const rect = anchor.getBoundingClientRect();
-    popover.style.top = `${rect.bottom + window.scrollY + 8}px`;
-    popover.style.left = `${Math.max(
-      12,
-      Math.min(rect.left + window.scrollX - 120, window.innerWidth - 332),
-    )}px`;
+    const offsetParent = popover.offsetParent instanceof HTMLElement ? popover.offsetParent : null;
+    const parentRect = offsetParent
+      ? offsetParent.getBoundingClientRect()
+      : { left: -window.scrollX, top: -window.scrollY };
+
+    const popoverWidth = Math.min(320, window.innerWidth - 24);
+    const minLeft = 12 - parentRect.left;
+    const maxLeft = window.innerWidth - 12 - popoverWidth - parentRect.left;
+    const desiredLeft = rect.left - parentRect.left - popoverWidth / 2 + rect.width / 2;
+    const clampedLeft = Math.max(minLeft, Math.min(desiredLeft, maxLeft));
+    const anchorCenterX = rect.left - parentRect.left + rect.width / 2;
+    const arrowX = Math.max(14, Math.min(popoverWidth - 14, anchorCenterX - clampedLeft));
+
+    popover.style.setProperty('--arrow-x', `${arrowX}px`);
+    popover.style.top = `${rect.bottom - parentRect.top + 10}px`;
+    popover.style.left = `${clampedLeft}px`;
   };
 
   const scheduleHide = () => {
@@ -207,12 +265,14 @@ export function PostEnhancements() {
     const cleanupProgress = initProgressFallback();
     addHeadingAnchors(content);
     const cleanupCopy = initCopyButtons(content);
+    const cleanupReveal = initScrollRevealFallback(content);
     const cleanupToc = initTocScrollSpy();
     const cleanupFootnotes = initFootnotePopovers(content, popoverRef.current);
 
     return () => {
       cleanupProgress();
       cleanupCopy();
+      cleanupReveal();
       cleanupToc();
       cleanupFootnotes();
     };

@@ -229,6 +229,7 @@ export function SearchModal() {
       }}
     >
       <div className="search-box">
+        <span className="search-prompt" aria-hidden="true">$</span>
         <input
           ref={inputRef}
           type="search"

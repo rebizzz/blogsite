@@ -36,7 +36,7 @@ export function BackToTop() {
       className={`back-to-top${visible ? ' is-visible' : ''}`}
       aria-label="Scroll to top"
       aria-hidden={!visible}
-      hidden={!visible}
+      tabIndex={visible ? 0 : -1}
       onClick={handleClick}
     >
       ↑

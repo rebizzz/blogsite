@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useLayoutEffect, useRef } from 'react';
 import { siteConfig } from '@/config/site';
 
 const NAV_ITEMS = [
@@ -20,16 +21,33 @@ function normalizeRoute(pathname: string): string {
 export function SiteHeader() {
   const pathname = usePathname() ?? '/';
   const current = normalizeRoute(pathname);
+  const navRef = useRef<HTMLElement>(null);
 
   const isActive = (href: string) =>
     href === '/' ? current === '/' : current === href || current.startsWith(`${href}/`);
 
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!nav || !active) {
+      nav?.style.setProperty('--nav-w', '0');
+      return;
+    }
+    nav.style.setProperty('--nav-x', `${active.offsetLeft}px`);
+    nav.style.setProperty('--nav-y', `${active.offsetTop + active.offsetHeight + 2}px`);
+    nav.style.setProperty('--nav-w', `${active.offsetWidth}`);
+  }, [current]);
+
   return (
     <header className="site-header">
       <Link className="site-title" href="/">
+        <span className="site-prompt" aria-hidden="true">
+          ~/
+        </span>
         {siteConfig.title}
+        <span className="term-cursor" aria-hidden="true" />
       </Link>
-      <nav className="site-nav" aria-label="Primary">
+      <nav ref={navRef} className="site-nav" aria-label="Primary">
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}

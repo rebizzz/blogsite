@@ -97,6 +97,10 @@ export default async function PostPage({ params }: PostPageProps) {
           <MdxContent source={post.content} />
         </div>
 
+        <p className="post-eof" aria-hidden="true">
+          — EOF —
+        </p>
+
         {post.meta.tags.length > 0 && (
           <div className="tags">
             {post.meta.tags.map((tag) => (

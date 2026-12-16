@@ -36,8 +36,8 @@ export function SiteFooter() {
         <Link href="/colophon">/colophon</Link>
         <SocialLinks />
       </div>
-      <span className="page-weight" title="Approximate rendered document weight">
-        {weight}
+      <span className="page-weight" title="Exit status 0 · Approximate rendered document weight">
+        [0]{weight ? ` · ${weight}` : ''}
       </span>
     </footer>
   );
