@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { siteConfig } from '@/config/site';
 
 const NAV_ITEMS = [
@@ -23,6 +23,16 @@ export function SiteHeader() {
   const pathname = usePathname() ?? '/';
   const current = normalizeRoute(pathname);
   const navRef = useRef<HTMLElement>(null);
+  const [isRoot, setIsRoot] = useState(false);
+
+  useEffect(() => {
+    setIsRoot(document.documentElement.getAttribute('data-root') === 'true');
+    const onRoot = (e: Event) => {
+      setIsRoot(Boolean((e as CustomEvent<boolean>).detail));
+    };
+    window.addEventListener('toggle-root', onRoot);
+    return () => window.removeEventListener('toggle-root', onRoot);
+  }, []);
 
   const isActive = (href: string) => {
     const clean = normalizeRoute(href);
@@ -67,7 +77,7 @@ export function SiteHeader() {
     <header className="site-header">
       <Link className="site-title" href="/">
         <span className="site-prompt" aria-hidden="true">
-          ~/
+          {isRoot ? '#/' : '~/'}
         </span>
         {siteConfig.title}
         <span className="term-cursor" aria-hidden="true" />

@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { COFFEE_ASCII, pickFortune } from '@/lib/easterEggs';
 import { getBasePath, withBase } from '@/utils/url';
 
 interface TagCount {
@@ -14,6 +15,8 @@ interface SearchResultItem {
   readonly url: string;
   readonly title: string;
   readonly excerpt: string;
+  readonly hidden?: boolean;
+  readonly keepOpen?: boolean;
   readonly action?: () => void;
 }
 
@@ -84,7 +87,13 @@ function Excerpt({ html }: { readonly html: string }) {
   );
 }
 
-export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[] }) {
+export function SearchModal({
+  tags = [],
+  postSlugs = [],
+}: {
+  readonly tags?: readonly TagCount[];
+  readonly postSlugs?: readonly string[];
+}) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,6 +103,7 @@ export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[]
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const [state, setState] = useState<SearchState>({ status: 'idle' });
+  const [cmdOutput, setCmdOutput] = useState<string | null>(null);
 
   const commands = useMemo<readonly SearchResultItem[]>(() => {
     const setTheme = (mode: 'system' | 'light' | 'dark') => {
@@ -137,8 +147,46 @@ export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[]
       },
       { id: 'cmd-rss', url: '/rss.xml', title: ':rss', excerpt: 'Open RSS 2.0 feed' },
       { id: 'cmd-feed', url: '/feed.json', title: ':feed', excerpt: 'Open JSON Feed 1.1' },
+      {
+        id: 'cmd-random',
+        url: '#random',
+        title: ':random',
+        excerpt: 'Jump to a random post',
+        hidden: true,
+        action: () => {
+          if (postSlugs.length === 0) return;
+          const pick = postSlugs[Math.floor(Math.random() * postSlugs.length)];
+          router.push(`/posts/${pick}/`);
+        },
+      },
+      {
+        id: 'cmd-crt',
+        url: '#crt',
+        title: ':crt',
+        excerpt: 'Toggle phosphor CRT scanline mode (:matrix)',
+        hidden: true,
+        action: () => window.dispatchEvent(new CustomEvent('toggle-crt')),
+      },
+      {
+        id: 'cmd-fortune',
+        url: '#fortune',
+        title: ':fortune',
+        excerpt: 'Roll a Unix/Linux fortune',
+        hidden: true,
+        keepOpen: true,
+        action: () => setCmdOutput(pickFortune()),
+      },
+      {
+        id: 'cmd-coffee',
+        url: '#coffee',
+        title: ':coffee',
+        excerpt: 'Brew local espresso (HTTP 418)',
+        hidden: true,
+        keepOpen: true,
+        action: () => setCmdOutput(COFFEE_ASCII),
+      },
     ];
-  }, []);
+  }, [postSlugs, router]);
 
   const loadPagefind = useCallback((): Promise<PagefindModule | null> => {
     if (pagefindPromiseRef.current) return pagefindPromiseRef.current;
@@ -224,13 +272,15 @@ export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[]
 
     if (trimmed.startsWith(':') || trimmed.startsWith('>')) {
       const term = trimmed.slice(1).trim().toLowerCase();
-      const matched = commands.filter(
-        (c) => c.title.toLowerCase().includes(term) || c.excerpt.toLowerCase().includes(term),
-      );
+      const matched = commands.filter((c) => {
+        if (!term) return !c.hidden;
+        return c.title.toLowerCase().includes(term) || c.excerpt.toLowerCase().includes(term);
+      });
       setState(matched.length > 0 ? { status: 'commands', items: matched } : { status: 'empty' });
       setActiveIndex(matched.length > 0 ? 0 : -1);
       return;
     }
+    setCmdOutput(null);
 
     let cancelled = false;
     void (async () => {
@@ -284,11 +334,12 @@ export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[]
   }, [activeIndex]);
 
   const selectItem = (item: SearchResultItem) => {
-    closeSearch();
     if (item.action) {
+      if (!item.keepOpen) closeSearch();
       item.action();
       return;
     }
+    closeSearch();
     if (item.url.endsWith('.xml') || item.url.endsWith('.json')) {
       window.location.assign(withBase(item.url));
       return;
@@ -357,6 +408,12 @@ export function SearchModal({ tags = [] }: { readonly tags?: readonly TagCount[]
         <p className="search-empty" role="status" aria-live="polite">
           No results found.
         </p>
+      )}
+
+      {cmdOutput && (
+        <pre className="search-command-output" role="status" aria-live="polite">
+          {cmdOutput}
+        </pre>
       )}
 
       <ul ref={listRef} className="search-results" id="search-results" role="listbox">

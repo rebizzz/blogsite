@@ -8,9 +8,12 @@ export const metadata: Metadata = {
 
 export default function NowPage() {
   return (
-    <>
+    <article className="post-content">
       <h1>Now</h1>
-      <p className="post-meta">Updated 2026-12-02</p>
+      <p className="post-meta">
+        <span className="terminal-dot is-ready" aria-hidden="true" />
+        <span>Updated 2026-12-02 · active</span>
+      </p>
       <p>
         Currently setting up this minimal, fast-rendering publishing space and writing notes on
         systems, tooling, and clean web interfaces.
@@ -22,7 +25,10 @@ export default function NowPage() {
           <Link href="/posts">/posts</Link>
         </li>
         <li>Keeping page weight minimal with static HTML, Shiki highlighting, and clean CSS</li>
+        <li>
+          Experimenting with an in-browser Linux 7.x VM in <Link href="/terminal">/terminal</Link>
+        </li>
       </ul>
-    </>
+    </article>
   );
 }

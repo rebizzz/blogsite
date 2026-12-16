@@ -9,7 +9,7 @@ import { ShortcutsModal } from '@/components/ShortcutsModal';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { siteConfig } from '@/config/site';
-import { getAllTags } from '@/lib/content';
+import { getAllTags, getPublishedPosts } from '@/lib/content';
 import { getSiteUrl, withBase } from '@/utils/url';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -42,10 +42,11 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}if(localStorage.getItem('crt')==='on'){document.documentElement.setAttribute('data-crt','on');}}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { readonly children: ReactNode }) {
-  const tags = await getAllTags();
+  const [tags, posts] = await Promise.all([getAllTags(), getPublishedPosts()]);
+  const postSlugs = posts.map((p) => p.slug);
 
   return (
     <html lang="en" suppressHydrationWarning>
@@ -64,7 +65,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
         <BackToTop />
         <KeyboardNav />
         <Lightbox />
-        <SearchModal tags={tags} />
+        <SearchModal tags={tags} postSlugs={postSlugs} />
         <ShortcutsModal />
       </body>
     </html>

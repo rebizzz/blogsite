@@ -4,30 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import '@xterm/xterm/css/xterm.css';
 import { siteConfig } from '@/config/site';
+import {
+  createBlogCommands,
+  type TerminalNoteEntry,
+  type TerminalPostEntry,
+  type TerminalTagEntry,
+  type VmTelemetry,
+} from '@/lib/terminalCommands';
 import { withBase } from '@/utils/url';
 
-export interface TerminalPostEntry {
-  readonly slug: string;
-  readonly title: string;
-  readonly date: string;
-  readonly wordCount: number;
-  readonly readingTime: number;
-  readonly tags: readonly string[];
-  readonly content: string;
-}
-
-export interface TerminalNoteEntry {
-  readonly slug: string;
-  readonly title: string;
-  readonly date: string;
-  readonly tags: readonly string[];
-  readonly content: string;
-}
-
-export interface TerminalTagEntry {
-  readonly tag: string;
-  readonly count: number;
-}
+export type { TerminalNoteEntry, TerminalPostEntry, TerminalTagEntry };
 
 interface LinuxTerminalProps {
   readonly posts: readonly TerminalPostEntry[];
@@ -39,10 +25,10 @@ type VmStatus = 'booting' | 'ready' | 'exited' | 'error';
 
 const QUICK_COMMANDS = [
   'neofetch',
-  'posts',
-  'cat /etc/motd',
-  'ls -la /mnt/blog',
-  'uname -a',
+  'fortune | cowsay',
+  'matrix',
+  'coffee',
+  'stats',
   'help',
 ] as const;
 
@@ -102,11 +88,18 @@ function buildMotd(postCount: number, noteCount: number, tagCount: number): stri
     `  \x1b[90m────────────────────────────────────────────────────\x1b[0m`,
     `  \x1b[90mposts:\x1b[0m ${postCount}   \x1b[90mnotes:\x1b[0m ${noteCount}   \x1b[90mtags:\x1b[0m ${tagCount}   \x1b[90mmount:\x1b[0m /mnt/blog`,
     ``,
-    `  \x1b[32m▸\x1b[0m \x1b[1mposts\x1b[0m, \x1b[1mnotes\x1b[0m, \x1b[1mtags\x1b[0m       list site content`,
-    `  \x1b[32m▸\x1b[0m \x1b[1mopen <slug>\x1b[0m            navigate to a post`,
-    `  \x1b[32m▸\x1b[0m \x1b[1mtheme <auto|light|dark>\x1b[0m switch site theme`,
-    `  \x1b[32m▸\x1b[0m \x1b[1mneofetch\x1b[0m, \x1b[1mhelp\x1b[0m         system info & all commands`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mposts\x1b[0m, \x1b[1mnotes\x1b[0m, \x1b[1mtags\x1b[0m, \x1b[1msearch\x1b[0m, \x1b[1mrandom\x1b[0m`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mneofetch\x1b[0m, \x1b[1mfortune | cowsay\x1b[0m, \x1b[1mmatrix\x1b[0m, \x1b[1mcoffee\x1b[0m, \x1b[1mstats\x1b[0m`,
+    `  \x1b[32m▸\x1b[0m \x1b[1mopen <slug>\x1b[0m, \x1b[1mtheme <auto|light|dark>\x1b[0m, \x1b[1mhelp\x1b[0m`,
     ``,
+  ].join('\n');
+}
+
+function buildPlainMotd(postCount: number, noteCount: number, tagCount: number): string {
+  return [
+    `${siteConfig.title} - Linux 7.x (unkernel wasm)`,
+    `posts: ${postCount} | notes: ${noteCount} | tags: ${tagCount} | mount: /mnt/blog`,
+    `commands: posts, notes, tags, open, random, search, stats, theme, neofetch, cowsay, fortune, banner, coffee, matrix, ping, help`,
   ].join('\n');
 }
 
@@ -117,16 +110,9 @@ function toBase64Utf8(text: string): string {
   return btoa(binary);
 }
 
-function buildPlainMotd(postCount: number, noteCount: number, tagCount: number): string {
-  return [
-    `${siteConfig.title} — Linux 7.x (unkernel wasm)`,
-    `posts: ${postCount} | notes: ${noteCount} | tags: ${tagCount} | mount: /mnt/blog`,
-    `commands: posts, notes, tags, open <slug>, theme <auto|light|dark>, neofetch, help`,
-  ].join('\n');
-}
-
 export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
   const router = useRouter();
+  const shellRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const vmRef = useRef<{
     write: (data: string) => void;
@@ -135,6 +121,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
   const termRef = useRef<{
     clear: () => void;
     focus: () => void;
+    blur: () => void;
     buffer: {
       active: {
         length: number;
@@ -145,7 +132,12 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
 
   const [status, setStatus] = useState<VmStatus>('booting');
   const [bootId, setBootId] = useState(0);
-  const [copyLabel, setCopyLabel] = useState('copy');
+  const [copyLabel, setCopyLabel] = useState<'copy' | 'copied!' | 'failed'>('copy');
+
+  const sendCommand = useCallback((cmd: string) => {
+    vmRef.current?.write(`${cmd}\n`);
+    termRef.current?.focus();
+  }, []);
 
   const copyLogs = useCallback(async () => {
     const buf = termRef.current?.buffer.active;
@@ -164,11 +156,6 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
     window.setTimeout(() => setCopyLabel('copy'), 1500);
   }, []);
 
-  const sendCommand = useCallback((cmd: string) => {
-    vmRef.current?.write(`${cmd}\n`);
-    termRef.current?.focus();
-  }, []);
-
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -177,7 +164,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
     let unsubOutput: (() => void) | undefined;
     let ro: ResizeObserver | undefined;
     let mo: MutationObserver | undefined;
-    let removeMediaListener: (() => void) | undefined;
+    let removeMediaListeners: (() => void) | undefined;
 
     setStatus('booting');
 
@@ -190,11 +177,13 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         ]);
         if (disposed) return;
 
+        const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
         const fitAddon = new FitAddon();
         const term = new Terminal({
-          cursorBlink: true,
-          fontSize: 14,
-          lineHeight: 1.42,
+          cursorBlink: !reducedMotionQuery.matches,
+          fontSize: window.innerWidth < 640 ? 12 : 14,
+          lineHeight: 1.4,
+          minimumContrastRatio: 4.5,
           fontFamily:
             'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
           theme: getXtermTheme(isDarkActive()),
@@ -205,18 +194,45 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         fitAddon.fit();
         termRef.current = term;
 
+        term.attachCustomKeyEventHandler((e) => {
+          if (e.type !== 'keydown') return true;
+          if (e.shiftKey && e.key === 'Escape') {
+            term.blur();
+            shellRef.current?.focus();
+            return false;
+          }
+          if (e.metaKey && e.key.toLowerCase() === 'k') {
+            window.dispatchEvent(new CustomEvent('open-search'));
+            return false;
+          }
+          if ((e.ctrlKey && e.key.toLowerCase() === 'c' && term.hasSelection()) || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'c')) {
+            const sel = term.getSelection();
+            if (sel) {
+              void navigator.clipboard.writeText(sel);
+              return false;
+            }
+          }
+          return true;
+        });
+
         const syncTheme = () => {
           term.options.theme = getXtermTheme(isDarkActive());
         };
+        const syncMotion = () => {
+          term.options.cursorBlink = !reducedMotionQuery.matches;
+        };
         mo = new MutationObserver(syncTheme);
         mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-        const media = window.matchMedia('(prefers-color-scheme: dark)');
-        media.addEventListener('change', syncTheme);
-        removeMediaListener = () => media.removeEventListener('change', syncTheme);
+        const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+        darkMedia.addEventListener('change', syncTheme);
+        reducedMotionQuery.addEventListener('change', syncMotion);
+        removeMediaListeners = () => {
+          darkMedia.removeEventListener('change', syncTheme);
+          reducedMotionQuery.removeEventListener('change', syncMotion);
+        };
 
         const motdText = buildMotd(posts.length, notes.length, tags.length);
         const plainMotd = buildPlainMotd(posts.length, notes.length, tags.length);
-        const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
 
         const postTree: Record<string, string> = {};
         for (const p of posts) {
@@ -226,6 +242,16 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         for (const n of notes) {
           noteTree[`${n.slug}.md`] = `# ${n.title}\nDate: ${n.date}\n\n${n.content}`;
         }
+
+        let telemetryGetter: () => VmTelemetry | null = () => null;
+        const commands = createBlogCommands({
+          posts,
+          notes,
+          tags,
+          motdText,
+          navigate: (path) => router.push(path),
+          getVmTelemetry: () => telemetryGetter(),
+        });
 
         const vm = await createKernel({
           kernel: withBase('/unkernel/unkernel.wasm'),
@@ -237,59 +263,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
               notes: noteTree,
             },
           },
-          commands: {
-            motd: () => `${motdText}\n`,
-            posts: () =>
-              posts
-                .map((p) => `${p.date}  ${String(p.readingTime).padStart(2)}m  ${p.slug.padEnd(18)}  ${p.title}`)
-                .join('\n') + '\n',
-            notes: () =>
-              notes.map((n) => `${n.date}  ${n.slug.padEnd(18)}  ${n.title}`).join('\n') + '\n',
-            tags: () => tags.map((t) => `#${t.tag.padEnd(14)} (${t.count})`).join('\n') + '\n',
-            open: ({ args }) => {
-              const slug = args[0];
-              if (!slug) return 'usage: open <post-slug>\n';
-              const match = posts.find((p) => p.slug === slug);
-              if (!match) return `open: post '${slug}' not found\n`;
-              router.push(`/posts/${match.slug}/`);
-              return `opening /posts/${match.slug}/...\n`;
-            },
-            theme: ({ args }) => {
-              const mode = args[0];
-              if (mode !== 'auto' && mode !== 'light' && mode !== 'dark') {
-                return 'usage: theme <auto|light|dark>\n';
-              }
-              const resolved = mode === 'auto' ? 'system' : mode;
-              window.dispatchEvent(new CustomEvent('set-theme', { detail: resolved }));
-              return `theme set to ${mode}\n`;
-            },
-            neofetch: () =>
-              [
-                `\x1b[34m    .--.      \x1b[0m${siteConfig.author}@${siteConfig.title.toLowerCase().replace(/\s+/g, '-')}`,
-                `\x1b[34m   |o_o |     \x1b[0m──────────────────────────`,
-                `\x1b[34m   |:_/ |     \x1b[0mOS:     Linux 7.x (unkernel wasm)`,
-                `\x1b[34m  //   \\ \\    \x1b[0mArch:   aarch64 / wasm32`,
-                `\x1b[34m (|     | )   \x1b[0mPosts:  ${posts.length} (${totalWords.toLocaleString()} words)`,
-                `\x1b[34m/'\\_   _/\`\\   \x1b[0mNotes:  ${notes.length}`,
-                `\x1b[34m\\___)=(___/   \x1b[0mMount:  /mnt/blog`,
-                ``,
-              ].join('\n'),
-            help: () =>
-              [
-                'Custom blog commands:',
-                '  posts                  List all published posts',
-                '  notes                  List all short-form notes',
-                '  tags                   List tags with post counts',
-                '  open <slug>            Navigate browser to a post',
-                '  theme <auto|light|dark> Switch site theme',
-                '  neofetch               System & blog summary',
-                '  motd                   Print /etc/motd',
-                '',
-                'Files mounted at /mnt/blog (posts/, notes/, README.md).',
-                'Standard BusyBox Linux tools (ls, cat, grep, vi, uname -a) work too.',
-                '',
-              ].join('\n'),
-          },
+          commands,
         });
 
         if (disposed) {
@@ -298,6 +272,16 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         }
 
         vmRef.current = vm;
+        telemetryGetter = () => {
+          const s = vm.stats();
+          return {
+            uptimeMs: s.uptimeMs,
+            compileMs: s.compileMs,
+            memoryMiB: vm.memoryMiB,
+            jitBlocks: s.jit?.compiled ?? 0,
+          };
+        };
+
         const decoder = new TextDecoder();
         unsubOutput = vm.onOutput((bytes) => {
           term.write(decoder.decode(bytes, { stream: true }));
@@ -308,21 +292,23 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         });
 
         ro = new ResizeObserver(() => {
+          const nextSize = window.innerWidth < 640 ? 12 : 14;
+          if (term.options.fontSize !== nextSize) term.options.fontSize = nextSize;
           fitAddon.fit();
           vm.resize(term.cols, term.rows);
+          term.scrollToBottom();
         });
         ro.observe(container);
         vm.resize(term.cols, term.rows);
 
-        setStatus('ready');
-        term.focus();
-
-        // exec() waits until unkernel finishes setting up mounts (/mnt/blog) & host commands
+        // Wait until unkernel finishes setting up mounts (/mnt/blog) & host commands
         await vm.exec('/bin/true').catch(() => {});
-        if (!disposed) {
-          const b64 = toBase64Utf8(`${plainMotd}\n`);
-          vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
-        }
+        if (disposed) return;
+
+        const b64 = toBase64Utf8(`${plainMotd}\n`);
+        vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
+        setStatus('ready');
+        if (bootId > 0) term.focus();
 
         void vm.exited.then(() => {
           if (!disposed) setStatus('exited');
@@ -340,7 +326,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
       unsubOutput?.();
       ro?.disconnect();
       mo?.disconnect();
-      removeMediaListener?.();
+      removeMediaListeners?.();
       const vm = vmRef.current;
       vmRef.current = null;
       if (vm) void vm.stop();
@@ -351,7 +337,14 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
   }, [bootId, notes, posts, router, tags]);
 
   return (
-    <div className="terminal-shell">
+    <div
+      ref={shellRef}
+      tabIndex={-1}
+      role="region"
+      aria-label="Interactive Linux terminal"
+      aria-busy={status === 'booting'}
+      className="terminal-shell"
+    >
       <div className="terminal-bar">
         <span className="terminal-title">
           <span className={`terminal-dot is-${status}`} aria-hidden="true" />
@@ -363,7 +356,8 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         <div className="terminal-actions">
           <button
             type="button"
-            className="terminal-action"
+            className={`terminal-action${copyLabel === 'copied!' ? ' is-copied' : ''}`}
+            aria-label="Copy terminal output"
             onClick={() => void copyLogs()}
             disabled={status !== 'ready'}
           >
@@ -372,7 +366,12 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
           <button
             type="button"
             className="terminal-action"
-            onClick={() => termRef.current?.clear()}
+            aria-label="Clear terminal"
+            onClick={() => {
+              termRef.current?.clear();
+              vmRef.current?.write('\x0c');
+              termRef.current?.focus();
+            }}
             disabled={status !== 'ready'}
           >
             [clear]
@@ -380,6 +379,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
           <button
             type="button"
             className="terminal-action"
+            aria-label="Reboot Linux VM"
             onClick={() => setBootId((n) => n + 1)}
           >
             [reboot]
@@ -387,7 +387,37 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         </div>
       </div>
 
-      <div ref={containerRef} className="terminal-body" />
+      <div
+        className="terminal-viewport-wrap"
+        onClick={() => {
+          if (status === 'ready' && !window.getSelection()?.toString()) {
+            termRef.current?.focus();
+          }
+        }}
+      >
+        <div ref={containerRef} className="terminal-body" />
+
+        {status === 'booting' && (
+          <div className="terminal-overlay" aria-hidden="true">
+            <span>booting linux 7.x wasm…</span>
+          </div>
+        )}
+
+        {(status === 'exited' || status === 'error') && (
+          <div className="terminal-overlay">
+            <span>
+              {status === 'error' ? 'kernel failed to initialize.' : 'kernel halted.'}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setBootId((n) => n + 1)}
+            >
+              Reboot kernel
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="terminal-chips" aria-label="Quick commands">
         <span className="terminal-chips-label" aria-hidden="true">
@@ -398,6 +428,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
             key={cmd}
             type="button"
             className="terminal-chip"
+            aria-label={`Run command: ${cmd}`}
             disabled={status !== 'ready'}
             onClick={() => sendCommand(cmd)}
           >
@@ -405,6 +436,10 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
           </button>
         ))}
       </div>
+
+      <span className="sr-only" role="status" aria-live="polite">
+        {`Terminal ${status}. ${copyLabel === 'copied!' ? 'Copied output to clipboard.' : ''}`}
+      </span>
     </div>
   );
 }

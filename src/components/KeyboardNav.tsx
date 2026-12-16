@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { printConsoleBanner } from '@/lib/easterEggs';
 
 const CHORD_ROUTES: Record<string, string> = {
   h: '/',
@@ -12,22 +13,50 @@ const CHORD_ROUTES: Record<string, string> = {
   l: '/terminal/',
 };
 
-/** Lightweight Vim/Linux keyboard navigation (`gh`/`gp`/`gn`/`ga`/`gt`, `gg`/`G`, `j`/`k`/`Enter`, `?`). */
+const KONAMI_SEQ = [
+  'ArrowUp',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowLeft',
+  'ArrowRight',
+  'b',
+  'a',
+] as const;
+
+/** Lightweight Vim/Linux keyboard navigation (`gh`/`gp`/`gn`/`ga`/`gt`/`gl`, `gg`/`G`, `j`/`k`/`Enter`, `?`, Konami). */
 export function KeyboardNav() {
   const router = useRouter();
   const pathname = usePathname();
+  const [whichKey, setWhichKey] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    printConsoleBanner();
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   useEffect(() => {
     let gPending = false;
     let timer: number | undefined;
     let kbIndex = -1;
+    let konamiIdx = 0;
 
     const clearPending = () => {
       gPending = false;
+      setWhichKey(false);
       window.clearTimeout(timer);
     };
 
-    const getRows = () => [...document.querySelectorAll<HTMLElement>('.post-list li')];
+    const getRows = () =>
+      [...document.querySelectorAll<HTMLElement>('.post-list li, .note-card')];
 
     const highlightRow = (nextIndex: number) => {
       const rows = getRows();
@@ -45,6 +74,28 @@ export function KeyboardNav() {
         return;
       }
       if (document.querySelector('dialog[open]')) return;
+
+      // Konami sequence check
+      const keyNorm = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (keyNorm === KONAMI_SEQ[konamiIdx]) {
+        konamiIdx += 1;
+        if (konamiIdx === KONAMI_SEQ.length) {
+          konamiIdx = 0;
+          const root = document.documentElement;
+          const nextRoot = root.getAttribute('data-root') !== 'true';
+          if (nextRoot) root.setAttribute('data-root', 'true');
+          else root.removeAttribute('data-root');
+          window.dispatchEvent(new CustomEvent('toggle-root', { detail: nextRoot }));
+          setToast(
+            nextRoot
+              ? '[sudo] uid=0(root) · elevated prompt · Konami again to exit'
+              : '[sudo] dropped privileges · back to uid=1000',
+          );
+          return;
+        }
+      } else {
+        konamiIdx = keyNorm === KONAMI_SEQ[0] ? 1 : 0;
+      }
 
       const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'auto'
@@ -104,6 +155,7 @@ export function KeyboardNav() {
 
       if (e.key === 'g') {
         gPending = true;
+        setWhichKey(true);
         timer = window.setTimeout(clearPending, 900);
       }
     };
@@ -116,5 +168,25 @@ export function KeyboardNav() {
     };
   }, [router, pathname]);
 
-  return null;
+  return (
+    <>
+      {whichKey && (
+        <div className="which-key-hud" role="status" aria-live="polite">
+          <span>g →</span>
+          <kbd>h</kbd> home
+          <kbd>p</kbd> posts
+          <kbd>n</kbd> notes
+          <kbd>a</kbd> archive
+          <kbd>t</kbd> tags
+          <kbd>l</kbd> terminal
+          <kbd>g</kbd> top
+        </div>
+      )}
+      {toast && (
+        <div className="kernel-toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </>
+  );
 }
