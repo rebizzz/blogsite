@@ -106,6 +106,13 @@ function buildMotd(postCount: number, noteCount: number, tagCount: number): stri
   ].join('\n');
 }
 
+function toBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
 function buildPlainMotd(postCount: number, noteCount: number, tagCount: number): string {
   return [
     `${siteConfig.title} — Linux 7.x (unkernel wasm)`,
@@ -295,7 +302,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
             bufferTail = (bufferTail + text).slice(-64);
             if (bufferTail.includes('# ')) {
               seededMotd = true;
-              const b64 = btoa(`${plainMotd}\n`);
+              const b64 = toBase64Utf8(`${plainMotd}\n`);
               vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
               return;
             }
