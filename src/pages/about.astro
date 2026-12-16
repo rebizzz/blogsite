@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { siteConfig } from '../config/site';
+import { withBase } from '../utils/url';
 ---
 
 <BaseLayout title={`About | ${siteConfig.title}`} description="About this blog.">
@@ -20,7 +21,7 @@ import { siteConfig } from '../config/site';
       siteConfig.socials.map((s) => (
         <li>
           <a
-            href={s.href}
+            href={withBase(s.href)}
             target={s.href.startsWith('http') ? '_blank' : undefined}
             rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
           >

@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../utils/url';
+
 interface Props {
   src?: string;
   poster?: string;
@@ -22,6 +24,9 @@ const {
   muted = false,
   autoplay = false,
 } = Astro.props;
+
+const resolvedSrc = src ? withBase(src) : undefined;
+const resolvedPoster = poster ? withBase(poster) : undefined;
 ---
 
 <div class="video-block">
@@ -58,18 +63,18 @@ const {
           allowfullscreen
         />
       </div>
-    ) : src ? (
+    ) : resolvedSrc ? (
       <video
         controls
         preload="metadata"
-        poster={poster}
+        poster={resolvedPoster}
         loop={loop}
         muted={muted}
         autoplay={autoplay}
         playsinline={autoplay}
       >
-        <source src={src} />
-        Your browser does not support HTML5 video. <a href={src}>Download video</a>.
+        <source src={resolvedSrc} />
+        Your browser does not support HTML5 video. <a href={resolvedSrc}>Download video</a>.
       </video>
     ) : null
   }

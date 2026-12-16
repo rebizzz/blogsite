@@ -1,5 +1,6 @@
 ---
 import { formatDate, getReadingTime, type Post } from '../utils/posts';
+import { withBase } from '../utils/url';
 
 interface Props {
   posts: Post[];
@@ -15,7 +16,7 @@ const { posts, showDescription = false } = Astro.props;
       <li>
         <a
           class="post-list-title"
-          href={`/posts/${post.id}/`}
+          href={withBase(`/posts/${post.id}/`)}
           transition:name={`post-title-${post.id}`}
         >
           {post.data.title}

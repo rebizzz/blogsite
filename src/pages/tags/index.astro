@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../utils/url';
 
 const posts = await getCollection('posts', ({ data }) => !data.draft);
 const tagCounts = new Map<string, number>();
@@ -19,7 +20,7 @@ const tags = [...tagCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   <div class="tags">
     {
       tags.map(([tag, count]) => (
-        <a class="tag" href={`/tags/${tag}/`}>
+        <a class="tag" href={withBase(`/tags/${tag}/`)}>
           #{tag} ({count})
         </a>
       ))

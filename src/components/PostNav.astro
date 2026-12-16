@@ -1,5 +1,6 @@
 ---
 import type { Post } from '../utils/posts';
+import { withBase } from '../utils/url';
 
 interface Props {
   prevPost: Post | null;
@@ -13,7 +14,7 @@ const { prevPost, nextPost } = Astro.props;
   (prevPost || nextPost) && (
     <nav class="post-nav" aria-label="Post navigation">
       {prevPost ? (
-        <a class="post-nav-link prev" href={`/posts/${prevPost.id}/`}>
+        <a class="post-nav-link prev" href={withBase(`/posts/${prevPost.id}/`)}>
           <span>← Previous</span>
           <strong>{prevPost.data.title}</strong>
         </a>
@@ -21,7 +22,7 @@ const { prevPost, nextPost } = Astro.props;
         <span />
       )}
       {nextPost && (
-        <a class="post-nav-link next" href={`/posts/${nextPost.id}/`}>
+        <a class="post-nav-link next" href={withBase(`/posts/${nextPost.id}/`)}>
           <span>Next →</span>
           <strong>{nextPost.data.title}</strong>
         </a>

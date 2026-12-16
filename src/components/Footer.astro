@@ -1,15 +1,16 @@
 ---
 import { siteConfig } from '../config/site';
+import { withBase } from '../utils/url';
 ---
 
 <footer class="site-footer">
   <div class="footer-links">
-    <a href="/now">/now</a>
-    <a href="/colophon">/colophon</a>
+    <a href={withBase('/now')}>/now</a>
+    <a href={withBase('/colophon')}>/colophon</a>
     {
       siteConfig.socials.map((s) => (
         <a
-          href={s.href}
+          href={withBase(s.href)}
           target={s.href.startsWith('http') ? '_blank' : undefined}
           rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
           data-astro-prefetch={s.href === '/rss.xml' ? 'false' : undefined}

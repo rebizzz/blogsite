@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../config/site';
+import { withBase } from '../utils/url';
+---
+
+<BaseLayout title={`404 | ${siteConfig.title}`} description="Page not found.">
+  <section class="not-found">
+    <p class="not-found-code">404</p>
+    <h1>Page not found</h1>
+    <p class="not-found-desc">
+      The page you requested does not exist or may have moved.
+    </p>
+    <div class="not-found-actions">
+      <a class="btn-primary" href={withBase('/')}>Back to home</a>
+      <a class="btn-secondary" href={withBase('/posts')}>Browse posts</a>
+      <button class="btn-secondary" type="button" id="not-found-search">Search site</button>
+    </div>
+  </section>
+
+  <script>
+    document.addEventListener('astro:page-load', () => {
+      const btn = document.getElementById('not-found-search');
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        document.getElementById('search-open-btn')?.click();
+      });
+    });
+  </script>
+</BaseLayout>

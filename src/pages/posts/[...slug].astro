@@ -6,6 +6,7 @@ import PostNav from '../../components/PostNav.astro';
 import VisitorCounter from '../../components/VisitorCounter.astro';
 import { siteConfig } from '../../config/site';
 import { formatDate, getPublishedPosts, getReadingTime } from '../../utils/posts';
+import { withBase } from '../../utils/url';
 
 export async function getStaticPaths() {
   const posts = await getPublishedPosts();
@@ -22,7 +23,7 @@ export async function getStaticPaths() {
 const { post, prevPost, nextPost } = Astro.props;
 const { Content, headings } = await render(post);
 const mins = getReadingTime(post.body);
-const ogImage = new URL(`/og/${post.id}.png`, Astro.site ?? Astro.url).href;
+const ogImage = new URL(withBase(`/og/${post.id}.png`), Astro.site ?? Astro.url).href;
 ---
 
 <BaseLayout
@@ -50,7 +51,7 @@ const ogImage = new URL(`/og/${post.id}.png`, Astro.site ?? Astro.url).href;
       post.data.tags.length > 0 && (
         <div class="tags">
           {post.data.tags.map((tag) => (
-            <a class="tag" href={`/tags/${tag}/`}>
+            <a class="tag" href={withBase(`/tags/${tag}/`)}>
               #{tag}
             </a>
           ))}
