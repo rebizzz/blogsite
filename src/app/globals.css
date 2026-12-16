@@ -89,10 +89,14 @@ html {
 
 body {
   margin: 0 auto;
-  padding: 2rem 1.25rem 4rem;
-  max-width: 72ch;
+  padding: 2.25rem 1.75rem 4.5rem;
+  max-width: min(92vw, 1040px);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+.post-content > :is(p, ul, ol, blockquote) {
+  max-width: 72ch;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -610,8 +614,8 @@ figure.figure {
 
 @media (min-width: 900px) {
   figure.figure-wide {
-    width: min(92vw, 90ch);
-    margin-inline: calc(50% - min(46vw, 45ch));
+    width: min(94vw, 1200px);
+    margin-inline: calc(50% - min(47vw, 600px));
   }
 }
 
@@ -1918,8 +1922,8 @@ dialog.search-modal[open]::backdrop {
 }
 
 .terminal-body {
-  height: 360px;
-  padding: 0.75rem 0.9rem;
+  height: clamp(460px, 62dvh, 720px);
+  padding: 0.9rem 1.1rem;
 }
 
 .terminal-body .xterm {
