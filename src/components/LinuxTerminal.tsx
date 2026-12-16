@@ -46,26 +46,53 @@ const QUICK_COMMANDS = [
   'help',
 ] as const;
 
-function getXtermTheme() {
-  return {
-    background: '#141312',
-    foreground: '#cecdc3',
-    cursor: '#4385be',
-    cursorAccent: '#141312',
-    selectionBackground: 'rgba(67, 133, 190, 0.35)',
-    black: '#100f0f',
-    red: '#d14d41',
-    green: '#879a39',
-    yellow: '#d0a215',
-    blue: '#4385be',
-    magenta: '#8b7ec8',
-    cyan: '#3aa99f',
-    white: '#cecdc3',
-    brightBlack: '#878580',
-    brightBlue: '#66a0c8',
-    brightCyan: '#5abdac',
-    brightWhite: '#fffcf0',
-  };
+function isDarkActive(): boolean {
+  const explicit = document.documentElement.getAttribute('data-theme');
+  if (explicit === 'dark') return true;
+  if (explicit === 'light') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function getXtermTheme(dark: boolean) {
+  return dark
+    ? {
+        background: '#141312',
+        foreground: '#cecdc3',
+        cursor: '#4385be',
+        cursorAccent: '#141312',
+        selectionBackground: 'rgba(67, 133, 190, 0.35)',
+        black: '#100f0f',
+        red: '#d14d41',
+        green: '#879a39',
+        yellow: '#d0a215',
+        blue: '#4385be',
+        magenta: '#8b7ec8',
+        cyan: '#3aa99f',
+        white: '#cecdc3',
+        brightBlack: '#878580',
+        brightBlue: '#66a0c8',
+        brightCyan: '#5abdac',
+        brightWhite: '#fffcf0',
+      }
+    : {
+        background: '#fffcf0',
+        foreground: '#100f0f',
+        cursor: '#205ea6',
+        cursorAccent: '#fffcf0',
+        selectionBackground: 'rgba(32, 94, 166, 0.22)',
+        black: '#100f0f',
+        red: '#af3029',
+        green: '#66800b',
+        yellow: '#ad8301',
+        blue: '#205ea6',
+        magenta: '#5e409d',
+        cyan: '#24837b',
+        white: '#f2f0e5',
+        brightBlack: '#65645f',
+        brightBlue: '#205ea6',
+        brightCyan: '#24837b',
+        brightWhite: '#fffcf0',
+      };
 }
 
 function buildMotd(postCount: number, noteCount: number, tagCount: number): string {
@@ -149,6 +176,8 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
     let disposed = false;
     let unsubOutput: (() => void) | undefined;
     let ro: ResizeObserver | undefined;
+    let mo: MutationObserver | undefined;
+    let removeMediaListener: (() => void) | undefined;
 
     setStatus('booting');
 
@@ -168,13 +197,22 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
           lineHeight: 1.42,
           fontFamily:
             'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
-          theme: getXtermTheme(),
+          theme: getXtermTheme(isDarkActive()),
           convertEol: true,
         });
         term.loadAddon(fitAddon);
         term.open(container);
         fitAddon.fit();
         termRef.current = term;
+
+        const syncTheme = () => {
+          term.options.theme = getXtermTheme(isDarkActive());
+        };
+        mo = new MutationObserver(syncTheme);
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        media.addEventListener('change', syncTheme);
+        removeMediaListener = () => media.removeEventListener('change', syncTheme);
 
         const motdText = buildMotd(posts.length, notes.length, tags.length);
         const plainMotd = buildPlainMotd(posts.length, notes.length, tags.length);
@@ -301,6 +339,8 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
       disposed = true;
       unsubOutput?.();
       ro?.disconnect();
+      mo?.disconnect();
+      removeMediaListener?.();
       const vm = vmRef.current;
       vmRef.current = null;
       if (vm) void vm.stop();
