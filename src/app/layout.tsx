@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
 import { Lightbox } from '@/components/Lightbox';
+import { PageTransition } from '@/components/PageTransition';
 import { SearchModal } from '@/components/SearchModal';
 import { siteConfig } from '@/config/site';
 import { getSiteUrl, withBase } from '@/utils/url';
@@ -40,7 +41,9 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           Skip to content
         </a>
         <SiteHeader />
-        <main id="main-content">{children}</main>
+        <main id="main-content">
+          <PageTransition>{children}</PageTransition>
+        </main>
         <SiteFooter />
         <Lightbox />
         <SearchModal />

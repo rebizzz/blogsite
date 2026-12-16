@@ -9,6 +9,28 @@ export function PostEnhancements() {
     const content = document.querySelector('.post-content');
     if (!content) return;
 
+    // 0. Reading progress bar fallback for browsers without CSS scroll-driven animations
+    let cleanupProgress: (() => void) | undefined;
+    const progressEl = document.querySelector<HTMLElement>('.reading-progress');
+    if (progressEl && !CSS.supports('animation-timeline', 'scroll()')) {
+      let rafId = 0;
+      const updateProgress = () => {
+        rafId = 0;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        progressEl.style.transform = `scaleX(${ratio})`;
+      };
+      const onScroll = () => {
+        if (!rafId) rafId = window.requestAnimationFrame(updateProgress);
+      };
+      updateProgress();
+      window.addEventListener('scroll', onScroll, { passive: true });
+      cleanupProgress = () => {
+        window.removeEventListener('scroll', onScroll);
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
+    }
+
     // 1. Heading anchors
     content.querySelectorAll<HTMLElement>('h2[id], h3[id]').forEach((heading) => {
       if (heading.querySelector('.heading-anchor')) return;
@@ -130,6 +152,7 @@ export function PostEnhancements() {
     }
 
     return () => {
+      cleanupProgress?.();
       observer?.disconnect();
       window.clearTimeout(hideTimer);
       cleanups.forEach((fn) => fn());

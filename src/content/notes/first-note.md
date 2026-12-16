@@ -1,7 +1,7 @@
 ---
-title: "Astro + Bun + Pagefind in 10ms"
+title: "Next.js + Bun + Pagefind in ~10ms"
 date: 2026-12-02
-tags: ["til", "astro"]
+tags: ["til", "nextjs"]
 ---
 
-Pagefind indexes the built `dist/` HTML after `astro build` in ~11ms and lazy-loads only when the search dialog opens—zero search JS on normal page loads.
+Pagefind indexes the exported `out/` HTML after `next build` in ~10ms and lazy-loads only when the search dialog opens—zero search JS on normal page loads.

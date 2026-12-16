@@ -1,12 +1,12 @@
 # Writing Guide
 
-This blog uses **Astro** (static HTML/CSS output with zero client-side JavaScript) and **Bun** inside `nix-shell`.
+This blog uses **Next.js (App Router static export)**, **MDX**, and **Bun** inside `nix-shell`.
 
 ---
 
 ## 1. Starting the Nix Shell & Previewing
 
-From the blog directory:
+From the repository root:
 
 ```bash
 nix-shell
@@ -22,16 +22,12 @@ Daily commands inside `nix-shell`:
   ```bash
   bun run dev
   ```
-  Open `http://localhost:4321`.
-- **Build static site** (outputs to `./dist/`):
+  Open `http://localhost:3000`.
+- **Build static site** (outputs to `./out/` + Pagefind index):
   ```bash
   bun run build
   ```
-- **Preview production build locally**:
-  ```bash
-  bun run preview
-  ```
-- **Type-check Astro & TypeScript**:
+- **Type-check TypeScript**:
   ```bash
   bun run check
   ```
@@ -40,9 +36,7 @@ Daily commands inside `nix-shell`:
 
 ## 2. Creating a New Blog Post
 
-Posts live in `src/content/posts/`. You can write either:
-- **Plain Markdown (`.md`)** for text + standard Markdown images
-- **MDX (`.mdx`)** when you want `<Figure />`, `<Gallery />`, or `<Video />` components
+Posts live in `src/content/posts/` as either `<slug>.mdx` or `<slug>/index.mdx`. All MDX components (`<Figure />`, `<Gallery />`, `<Video />`, `<Callout />`) are pre-registered—no imports needed.
 
 ### Frontmatter
 ```yaml
@@ -50,80 +44,64 @@ Posts live in `src/content/posts/`. You can write either:
 title: "My First Post"
 date: 2026-12-02
 description: "Short summary shown on the home page and RSS feed."
-tags: ["notes", "astro"]
+tags: ["notes", "nextjs"]
 draft: false
 ---
 ```
 
-### Co-locating Media (Recommended)
-Create a folder per post so images live right next to the post:
-
-```text
-src/content/posts/my-trip/
-├── index.mdx
-├── cover.jpg
-├── photo-1.jpg
-└── photo-2.jpg
+### Short-Form Notes
+Short notes live in `src/content/notes/*.md` (or `.mdx`) and render on `/notes`:
+```yaml
+---
+title: "Quick TIL"
+date: 2026-12-02
+tags: ["til"]
+draft: false
+---
 ```
 
 ---
 
 ## 3. Adding Images
 
-### Standard Markdown
+Put post images under `public/posts/<slug>/` (or anywhere in `public/`) and reference them with root-relative paths—`basePath` is handled automatically:
+
+```mdx
+<Figure
+  src="/posts/my-trip/cover.jpg"
+  alt="Mountain sunrise"
+  caption="View from the ridge at 6am."
+/>
+```
+
+Standard Markdown images also work:
 ```markdown
-![Alt text describing the image](./cover.jpg)
-```
-
-### Optimized Captioned Figure (`<Figure />`)
-In an `.mdx` post, import the image and pass it to `<Figure />`. Astro automatically optimizes local raster images (`.jpg`, `.png`, `.webp`) and sets `width`/`height` + `loading="lazy"`:
-
-```mdx
-import Figure from '../../../components/Figure.astro';
-import cover from './cover.jpg';
-
-<Figure src={cover} alt="Mountain sunrise" caption="View from the ridge at 6am." />
-```
-
-You can also pass a string path for files in `public/`:
-```mdx
-<Figure src="/images/logo.png" alt="Logo" caption="Site logo" />
+![Alt text describing the image](/posts/my-trip/cover.jpg)
 ```
 
 ---
 
 ## 4. Adding Image Galleries
 
-Use `<Gallery />` to render a responsive grid (automatically 2 columns on mobile, configurable on desktop via `cols={...}`):
+Use `<Gallery />` to render a responsive grid (2 columns on mobile, configurable on desktop via `cols={...}`):
 
 ```mdx
-import Gallery from '../../../components/Gallery.astro';
-import photo1 from './photo-1.jpg';
-import photo2 from './photo-2.jpg';
-import photo3 from './photo-3.jpg';
-
 <Gallery
   images={[
-    { src: photo1, alt: 'Trailhead' },
-    { src: photo2, alt: 'Ridge' },
-    { src: photo3, alt: 'Summit' },
+    { src: '/posts/my-trip/photo-1.jpg', alt: 'Trailhead' },
+    { src: '/posts/my-trip/photo-2.jpg', alt: 'Ridge' },
+    { src: '/posts/my-trip/photo-3.jpg', alt: 'Summit' },
   ]}
   cols={3}
   caption="Weekend hike snapshots"
 />
 ```
 
-Clicking any image opens the full-resolution image in a new tab.
+Clicking any image opens it in the built-in lightbox with keyboard navigation (`←`, `→`, `Esc`).
 
 ---
 
 ## 5. Embedding Videos
-
-Import `<Video />` in an `.mdx` post:
-
-```mdx
-import Video from '../../../components/Video.astro';
-```
 
 ### Local Video (`.mp4`, `.webm`)
 Put the video in `public/videos/` and reference it:
@@ -155,8 +133,6 @@ Pass only the numeric video ID:
 Use `<Callout />` (`type="note" | "tip" | "warn"`) in `.mdx` posts for highlighted notes:
 
 ```mdx
-import Callout from '../../../components/Callout.astro';
-
 <Callout type="tip" title="Pro Tip">
   Hovering links automatically prefetches the next page.
 </Callout>
@@ -166,6 +142,6 @@ import Callout from '../../../components/Callout.astro';
 
 ## 7. Deploying
 
-1. Update `site` in `astro.config.mjs` to your real domain (e.g. `https://example.com`).
+1. Set `SITE_URL` to your production domain (e.g. `https://example.com`) and `BASE_PATH` if hosted under a subpath (e.g. `/blogsite`).
 2. Run `nix-shell --run "bun run build"`.
-3. Upload the generated `dist/` directory to any static host (Nginx, Caddy, Cloudflare Pages, GitHub Pages, Netlify, S3, etc.).
+3. Deploy the generated `out/` directory to Cloudflare Pages, GitHub Pages, Nginx, Caddy, Netlify, or any static host.

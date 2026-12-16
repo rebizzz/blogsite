@@ -8,13 +8,12 @@ pkgs.mkShell {
   LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib ];
 
   shellHook = ''
-    export ASTRO_TELEMETRY_DISABLED=1
-    echo "Minimal Astro Blog Nix Shell (Bun $(bun --version))"
+    export NEXT_TELEMETRY_DISABLED=1
+    echo "Blogsite Nix Shell (Bun $(bun --version))"
     echo "Commands:"
-    echo "  bun run dev      - Start dev server at http://localhost:4321"
-    echo "  bun run build    - Build static site into ./dist"
-    echo "  bun run preview  - Preview built ./dist locally"
-    echo "  bun run check    - Type-check Astro & TypeScript"
+    echo "  bun run dev    - Start dev server at http://localhost:3000"
+    echo "  bun run build  - Build static site + Pagefind index into ./out"
+    echo "  bun run check  - Type-check TypeScript"
     echo ""
     echo "See GUIDE.md for how to write posts, images, galleries, and videos."
   '';
