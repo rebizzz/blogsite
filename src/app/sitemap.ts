@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: post.meta.date,
     })),
     ...tags.map(({ tag }) => ({
-      url: new URL(withBase(`/tags/${tag}/`), origin).href,
+      url: new URL(withBase(`/tags/${encodeURIComponent(tag)}/`), origin).href,
     })),
   ];
 }

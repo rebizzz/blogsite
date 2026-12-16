@@ -21,13 +21,14 @@ export function Lightbox() {
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      const trigger = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-lightbox-src]');
+      const target = e.target instanceof Element ? e.target : null;
+      const trigger = target?.closest<HTMLElement>('[data-lightbox-src]');
       if (!trigger) return;
       e.preventDefault();
 
       const group = trigger.dataset.lightboxGroup;
       const elements = group
-        ? [...document.querySelectorAll<HTMLElement>(`[data-lightbox-group="${group}"]`)]
+        ? [...document.querySelectorAll<HTMLElement>(`[data-lightbox-group="${CSS.escape(group)}"]`)]
         : [trigger];
 
       const nextItems = elements.map((el) => ({
@@ -103,7 +104,10 @@ export function Lightbox() {
       >
         ›
       </button>
-      <p className="lightbox-caption">{current?.alt ?? ''}</p>
+      {current?.alt && <p className="lightbox-caption">{current.alt}</p>}
+      <span className="sr-only" aria-live="polite">
+        {hasGroup ? `Image ${index + 1} of ${items.length}` : ''}
+      </span>
     </dialog>
   );
 }

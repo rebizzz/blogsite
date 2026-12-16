@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { formatDate, type Post } from '@/lib/content';
+import { toTransitionId } from '@/utils/url';
 
 interface PostListProps {
   readonly posts: readonly Post[];
@@ -14,7 +15,7 @@ export function PostList({ posts, showDescription = false }: PostListProps) {
           <Link
             className="post-list-title"
             href={`/posts/${post.slug}/`}
-            style={{ viewTransitionName: `post-title-${post.slug}` }}
+            style={{ viewTransitionName: toTransitionId('post-title', post.slug) }}
           >
             {post.meta.title}
           </Link>

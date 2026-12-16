@@ -13,12 +13,21 @@ export function getBasePath(): string {
 export function withBase(path: string): string {
   if (/^(https?:|mailto:|tel:|\/\/|#)/.test(path)) return path;
   const clean = path.startsWith('/') ? path : `/${path}`;
-  return `${RAW_BASE}${clean}` || '/';
+  return `${RAW_BASE}${clean}`;
 }
 
 /** Returns the normalized canonical site origin URL. */
 export function getSiteUrl(): string {
   const raw = (process.env.SITE_URL || process.env.CF_PAGES_URL || 'https://example.com').trim();
   const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-  return withProto.replace(/\/$/, '');
+  try {
+    return new URL(withProto).origin;
+  } catch {
+    throw new Error(`Invalid SITE_URL: "${raw}"`);
+  }
+}
+
+/** Sanitizes a slug into a valid CSS `<custom-ident>` for `viewTransitionName`. */
+export function toTransitionId(prefix: string, slug: string): string {
+  return `${prefix}-${slug.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
 }

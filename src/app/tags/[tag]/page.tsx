@@ -14,17 +14,18 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: TagPageProps): Promise<Metadata> {
   const { tag } = await params;
-  return { title: `#${tag}` };
+  return { title: `#${decodeURIComponent(tag)}` };
 }
 
 export default async function TagPage({ params }: TagPageProps) {
   const { tag } = await params;
-  const posts = (await getPublishedPosts()).filter((p) => p.meta.tags.includes(tag));
+  const decoded = decodeURIComponent(tag);
+  const posts = (await getPublishedPosts()).filter((p) => p.meta.tags.includes(decoded));
   if (posts.length === 0) notFound();
 
   return (
     <>
-      <h1>#{tag}</h1>
+      <h1>#{decoded}</h1>
       <PostList posts={posts} />
     </>
   );

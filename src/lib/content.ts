@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { cache } from 'react';
 import matter from 'gray-matter';
 import GithubSlugger from 'github-slugger';
 import { z } from 'zod';
@@ -22,8 +23,8 @@ const noteSchema = z.object({
   draft: z.boolean().default(false),
 });
 
-export type PostMeta = z.infer<typeof postSchema>;
-export type NoteMeta = z.infer<typeof noteSchema>;
+type PostMeta = z.infer<typeof postSchema>;
+type NoteMeta = z.infer<typeof noteSchema>;
 
 export interface Heading {
   readonly depth: 2 | 3;
@@ -39,25 +40,23 @@ export interface Post {
   readonly headings: readonly Heading[];
 }
 
-export interface Note {
+interface Note {
   readonly slug: string;
   readonly meta: NoteMeta;
   readonly content: string;
 }
 
-/** Estimates reading time in minutes at 200 words/min. */
-export function getReadingTime(text: string): number {
+function getReadingTime(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 200));
 }
 
-/** Formats a Date as YYYY-MM-DD. */
+/** Formats a Date as YYYY-MM-DD in UTC. */
 export function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Extracts h2/h3 headings from raw Markdown/MDX outside fenced code blocks. */
-export function extractHeadings(markdown: string): Heading[] {
+function extractHeadings(markdown: string): Heading[] {
   const slugger = new GithubSlugger();
   const headings: Heading[] = [];
   let inCodeBlock = false;
@@ -72,8 +71,11 @@ export function extractHeadings(markdown: string): Heading[] {
     const match = /^(#{2,3})\s+(.+?)\s*$/.exec(line);
     if (!match) continue;
 
-    const depth = match[1].length as 2 | 3;
-    const rawText = match[2].replace(/[`*_~[\]]/g, '').trim();
+    const depth: 2 | 3 = match[1].length === 2 ? 2 : 3;
+    const rawText = match[2]
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[`*_~]/g, '')
+      .trim();
     headings.push({
       depth,
       slug: slugger.slug(rawText),
@@ -93,6 +95,7 @@ async function readMdxEntries(dir: string): Promise<Array<{ slug: string; raw: s
   }
 
   const results: Array<{ slug: string; raw: string }> = [];
+  const seenSlugs = new Set<string>();
 
   for (const entry of entries) {
     if (entry.isDirectory()) {
@@ -100,14 +103,22 @@ async function readMdxEntries(dir: string): Promise<Array<{ slug: string; raw: s
         const candidate = path.join(dir, entry.name, ext);
         try {
           const raw = await fs.readFile(candidate, 'utf8');
+          if (seenSlugs.has(entry.name)) {
+            throw new Error(`Duplicate content slug "${entry.name}" in ${dir}`);
+          }
+          seenSlugs.add(entry.name);
           results.push({ slug: entry.name, raw });
           break;
-        } catch {
-          // Try next extension
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') throw err;
         }
       }
     } else if (/\.(mdx|md)$/.test(entry.name)) {
       const slug = entry.name.replace(/\.(mdx|md)$/, '');
+      if (seenSlugs.has(slug)) {
+        throw new Error(`Duplicate content slug "${slug}" in ${dir}`);
+      }
+      seenSlugs.add(slug);
       const raw = await fs.readFile(path.join(dir, entry.name), 'utf8');
       results.push({ slug, raw });
     }
@@ -116,27 +127,38 @@ async function readMdxEntries(dir: string): Promise<Array<{ slug: string; raw: s
   return results;
 }
 
-/** Returns published posts sorted newest-first. */
-export async function getPublishedPosts(): Promise<Post[]> {
-  const entries = await readMdxEntries(POSTS_DIR);
-  const posts: Post[] = [];
+async function readCollection<TMeta extends { date: Date; draft: boolean }>(
+  dir: string,
+  schema: z.ZodType<TMeta>,
+): Promise<Array<{ slug: string; meta: TMeta; content: string }>> {
+  const entries = await readMdxEntries(dir);
+  const items: Array<{ slug: string; meta: TMeta; content: string }> = [];
 
   for (const { slug, raw } of entries) {
-    const { data, content } = matter(raw);
-    const meta = postSchema.parse(data);
-    if (meta.draft) continue;
-
-    posts.push({
-      slug,
-      meta,
-      content,
-      readingTime: getReadingTime(content),
-      headings: extractHeadings(content),
-    });
+    try {
+      const { data, content } = matter(raw);
+      const meta = schema.parse(data);
+      if (meta.draft) continue;
+      items.push({ slug, meta, content });
+    } catch (err) {
+      throw new Error(`Failed to parse "${slug}" in ${dir}: ${(err as Error).message}`);
+    }
   }
 
-  return posts.sort((a, b) => b.meta.date.valueOf() - a.meta.date.valueOf());
+  return items.sort((a, b) => b.meta.date.valueOf() - a.meta.date.valueOf());
 }
+
+/** Returns published posts sorted newest-first (cached per build/request). */
+export const getPublishedPosts = cache(async (): Promise<Post[]> => {
+  const items = await readCollection(POSTS_DIR, postSchema);
+  return items.map(({ slug, meta, content }) => ({
+    slug,
+    meta,
+    content,
+    readingTime: getReadingTime(content),
+    headings: extractHeadings(content),
+  }));
+});
 
 /** Returns a single published post by slug, or null if not found. */
 export async function getPostBySlug(slug: string): Promise<Post | null> {
@@ -144,20 +166,10 @@ export async function getPostBySlug(slug: string): Promise<Post | null> {
   return posts.find((p) => p.slug === slug) ?? null;
 }
 
-/** Returns published notes sorted newest-first. */
-export async function getPublishedNotes(): Promise<Note[]> {
-  const entries = await readMdxEntries(NOTES_DIR);
-  const notes: Note[] = [];
-
-  for (const { slug, raw } of entries) {
-    const { data, content } = matter(raw);
-    const meta = noteSchema.parse(data);
-    if (meta.draft) continue;
-    notes.push({ slug, meta, content });
-  }
-
-  return notes.sort((a, b) => b.meta.date.valueOf() - a.meta.date.valueOf());
-}
+/** Returns published notes sorted newest-first (cached per build/request). */
+export const getPublishedNotes = cache(async (): Promise<Note[]> => {
+  return readCollection(NOTES_DIR, noteSchema);
+});
 
 /** Returns all unique tags with post counts, sorted alphabetically. */
 export async function getAllTags(): Promise<Array<{ tag: string; count: number }>> {

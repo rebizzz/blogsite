@@ -13,28 +13,32 @@ export function VisitorCounter({ slug }: VisitorCounterProps) {
 
   useEffect(() => {
     if (!api) return;
-    let cancelled = false;
+    const controller = new AbortController();
 
     void (async () => {
       try {
-        const res = await fetch(`${api}?slug=${encodeURIComponent(slug)}`, { method: 'POST' });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { views?: number; unique?: number };
-        if (typeof data.views === 'number' && !cancelled) {
-          setLabel(
-            typeof data.unique === 'number'
-              ? ` · ${data.views} views (${data.unique} unique)`
-              : ` · ${data.views} views`,
-          );
+        const res = await fetch(`${api}?slug=${encodeURIComponent(slug)}`, {
+          method: 'POST',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data: unknown = await res.json();
+        if (data !== null && typeof data === 'object' && 'views' in data) {
+          const { views, unique } = data as { views?: unknown; unique?: unknown };
+          if (typeof views === 'number') {
+            setLabel(
+              typeof unique === 'number'
+                ? ` · ${views} views (${unique} unique)`
+                : ` · ${views} views`,
+            );
+          }
         }
       } catch {
-        // Silently ignore network/adblock failures
+        // Silently ignore abort, network, or adblock failures
       }
     })();
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [api, slug]);
 
   if (!api || !label) return null;

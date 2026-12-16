@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
-const basePath = process.env.BASE_PATH?.trim().replace(/\/$/, '') || undefined;
+const rawBase = process.env.BASE_PATH?.trim().replace(/^\/+|\/+$/g, '');
+const basePath = rawBase ? `/${rawBase}` : undefined;
 
 const nextConfig: NextConfig = {
   output: 'export',

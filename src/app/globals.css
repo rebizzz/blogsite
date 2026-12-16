@@ -1,10 +1,12 @@
 :root {
   --bg: #fffcf0;
   --fg: #100f0f;
-  --muted: #6f6e69;
+  --muted: #65645f;
   --border: #e6e4d9;
   --surface: #f2f0e5;
   --accent: #205ea6;
+  --accent-fg: #fffcf0;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -15,6 +17,7 @@
     --border: #282726;
     --surface: #1c1b1a;
     --accent: #4385be;
+    --accent-fg: #100f0f;
   }
 }
 
@@ -49,7 +52,12 @@ html {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 3px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+  text-shadow: none;
 }
 
 .sr-only {
@@ -59,7 +67,7 @@ html {
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -72,11 +80,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.page-transition {
-  animation: page-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 @media (prefers-reduced-motion: no-preference) {
+  .page-transition {
+    animation: page-enter 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
   .page-transition > * {
     animation: page-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
@@ -112,18 +119,26 @@ a:hover {
 
 .skip-link {
   position: absolute;
-  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   top: 0.5rem;
+  left: 0.75rem;
   padding: 0.4rem 0.75rem;
   background: var(--fg);
   color: var(--bg);
   border-radius: 6px;
   font-size: 0.85rem;
+  text-decoration: none;
   z-index: 100;
 }
 
 .skip-link:focus {
-  left: 0.75rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
 }
 
 header.site-header {
@@ -261,6 +276,7 @@ img {
 }
 
 figure[data-rehype-pretty-code-figure] {
+  position: relative;
   margin: 1.5rem 0;
 }
 
@@ -275,7 +291,7 @@ pre {
 }
 
 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
 }
 
@@ -364,7 +380,7 @@ figure.figure figcaption {
 
 @media (max-width: 640px) {
   .gallery-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(min(var(--gallery-cols, 3), 2), minmax(0, 1fr));
   }
 }
 
@@ -570,8 +586,10 @@ dialog.lightbox img {
 
 .lightbox-close {
   position: absolute;
-  top: -2.25rem;
+  top: -2.75rem;
   right: 0;
+  min-width: 44px;
+  min-height: 44px;
   background: none;
   border: none;
   color: #fff;
@@ -614,7 +632,7 @@ dialog.lightbox img {
   right: -3.25rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .lightbox-prev {
     left: 0.5rem;
   }
@@ -718,7 +736,7 @@ dialog.lightbox img {
 
 .post-content h2:hover .heading-anchor,
 .post-content h3:hover .heading-anchor,
-.heading-anchor:focus {
+.heading-anchor:focus-visible {
   opacity: 1;
 }
 
@@ -739,9 +757,17 @@ dialog.lightbox img {
   transition: opacity 0.15s ease, background 0.15s ease;
 }
 
+figure[data-rehype-pretty-code-figure]:hover .copy-btn,
 pre:hover .copy-btn,
-.copy-btn:focus {
+.copy-btn:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .copy-btn,
+  .heading-anchor {
+    opacity: 0.85;
+  }
 }
 
 .copy-btn:hover {
@@ -805,14 +831,16 @@ pre:hover .copy-btn,
 }
 
 .search-trigger kbd {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   opacity: 0.75;
 }
 
 dialog.search-modal {
   width: min(560px, 92vw);
-  margin: 10vh auto auto;
+  max-height: 85dvh;
+  overflow: hidden;
+  margin: 10dvh auto auto;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -870,6 +898,10 @@ dialog.search-modal[open]::backdrop {
   border-bottom: 1px solid var(--border);
 }
 
+.search-box:focus-within {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .search-box input {
   flex: 1;
   border: 0;
@@ -894,7 +926,7 @@ dialog.search-modal[open]::backdrop {
   list-style: none;
   margin: 0;
   padding: 0.4rem;
-  max-height: 55vh;
+  max-height: 55dvh;
   overflow-y: auto;
 }
 
@@ -931,9 +963,9 @@ dialog.search-modal[open]::backdrop {
   margin-top: 0.15rem;
 }
 
-.search-empty,
-.search-hint {
-  padding: 0.75rem;
+.search-empty {
+  padding: 0.75rem 1rem;
+  margin: 0;
   font-size: 0.9rem;
   color: var(--muted);
 }
@@ -950,7 +982,7 @@ dialog.search-modal[open]::backdrop {
 }
 
 .search-footer kbd {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--border);
@@ -1087,7 +1119,7 @@ dialog.search-modal[open]::backdrop {
 }
 
 .not-found-code {
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9rem;
   color: var(--muted);
   margin: 0 0 0.5rem;
@@ -1120,7 +1152,7 @@ dialog.search-modal[open]::backdrop {
 
 .btn-primary {
   background: var(--accent);
-  color: #fffcf0;
+  color: var(--accent-fg);
   border: 1px solid var(--accent);
   font-weight: 500;
 }
@@ -1150,18 +1182,29 @@ dialog.search-modal[open]::backdrop {
     scroll-behavior: auto;
   }
 
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .page-transition,
+  .page-transition > *,
+  .footnote-popover,
+  dialog.lightbox,
+  dialog.lightbox::backdrop,
+  dialog.search-modal,
+  dialog.search-modal::backdrop,
+  .back-to-top {
+    animation: none;
+    transition: none;
+  }
+
+  dialog.lightbox,
+  dialog.search-modal,
+  .back-to-top.is-visible {
+    transform: none;
   }
 }
 
 /* Terminal cd .. back link & Back to top */
 .post-back {
   margin-top: 2rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9rem;
 }
 
@@ -1177,7 +1220,7 @@ dialog.search-modal[open]::backdrop {
 .back-to-top {
   position: fixed;
   right: 1.5rem;
-  bottom: 1.5rem;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
   width: 2.35rem;
   height: 2.35rem;
   border-radius: 999px;
@@ -1202,6 +1245,12 @@ dialog.search-modal[open]::backdrop {
   transform: translateY(0);
 }
 
+@media (hover: none) {
+  .back-to-top.is-visible {
+    opacity: 0.85;
+  }
+}
+
 .back-to-top.is-visible:hover {
   opacity: 1;
   border-color: var(--muted);
@@ -1209,12 +1258,25 @@ dialog.search-modal[open]::backdrop {
 
 /* Print Stylesheet */
 @media print {
+  :root {
+    --bg: #fff;
+    --fg: #000;
+    --muted: #555;
+    --border: #ccc;
+    --surface: #f5f5f5;
+  }
+
+  .skip-link,
   header.site-header,
   footer.site-footer,
   .reading-progress,
   .toc,
   .copy-btn,
   .heading-anchor,
+  .footnote-popover,
+  .video-block,
+  .search-trigger,
+  .tags,
   .post-nav,
   .post-back,
   .back-to-top,
@@ -1227,6 +1289,23 @@ dialog.search-modal[open]::backdrop {
     padding: 0;
     color: #000;
     background: #fff;
+  }
+
+  h1, h2, h3, h4 {
+    break-after: avoid;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    break-inside: avoid;
+  }
+
+  blockquote,
+  figure,
+  img,
+  tr {
+    break-inside: avoid;
   }
 
   a {

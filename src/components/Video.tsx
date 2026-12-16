@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { withBase } from '@/utils/url';
 
 interface VideoProps {
@@ -15,6 +15,9 @@ interface VideoProps {
   readonly autoplay?: boolean;
 }
 
+const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+const VIMEO_ID_RE = /^\d+$/;
+
 export function Video({
   src,
   poster,
@@ -27,20 +30,26 @@ export function Video({
   autoplay = false,
 }: VideoProps) {
   const [ytActive, setYtActive] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
+  const validYoutube = youtube && YOUTUBE_ID_RE.test(youtube) ? youtube : undefined;
+  const validVimeo = vimeo && VIMEO_ID_RE.test(vimeo) ? vimeo : undefined;
   const resolvedSrc = src ? withBase(src) : undefined;
   const resolvedPoster = poster ? withBase(poster) : undefined;
 
+  useEffect(() => {
+    if (ytActive) iframeRef.current?.focus();
+  }, [ytActive]);
+
   return (
     <div className="video-block">
-      {youtube ? (
-        <div
-          className={`video-embed${ytActive ? '' : ' yt-facade'}`}
-          onClick={ytActive ? undefined : () => setYtActive(true)}
-        >
+      {validYoutube ? (
+        <div className={`video-embed${ytActive ? '' : ' yt-facade'}`}>
           {ytActive ? (
             <iframe
-              src={`https://www.youtube-nocookie.com/embed/${youtube}?autoplay=1`}
+              ref={iframeRef}
+              tabIndex={-1}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(validYoutube)}?autoplay=1`}
               title={title ?? 'YouTube video'}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
@@ -48,7 +57,7 @@ export function Video({
           ) : (
             <>
               <img
-                src={`https://i.ytimg.com/vi/${youtube}/hqdefault.jpg`}
+                src={`https://i.ytimg.com/vi/${encodeURIComponent(validYoutube)}/hqdefault.jpg`}
                 alt={title ?? 'YouTube video thumbnail'}
                 loading="lazy"
                 decoding="async"
@@ -57,10 +66,7 @@ export function Video({
                 className="yt-play"
                 type="button"
                 aria-label={`Play ${title ?? 'YouTube video'}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setYtActive(true);
-                }}
+                onClick={() => setYtActive(true)}
               >
                 <svg viewBox="0 0 68 48" width="68" height="48" aria-hidden="true">
                   <path
@@ -73,10 +79,10 @@ export function Video({
             </>
           )}
         </div>
-      ) : vimeo ? (
+      ) : validVimeo ? (
         <div className="video-embed">
           <iframe
-            src={`https://player.vimeo.com/video/${vimeo}`}
+            src={`https://player.vimeo.com/video/${encodeURIComponent(validVimeo)}`}
             title={title ?? 'Vimeo video'}
             loading="lazy"
             allow="autoplay; fullscreen; picture-in-picture"
@@ -89,7 +95,7 @@ export function Video({
           preload="metadata"
           poster={resolvedPoster}
           loop={loop}
-          muted={muted}
+          muted={muted || autoplay}
           autoPlay={autoplay}
           playsInline={autoplay}
         >

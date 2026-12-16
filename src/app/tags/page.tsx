@@ -14,7 +14,7 @@ export default async function TagsPage() {
       <h1>Tags</h1>
       <div className="tags">
         {tags.map(({ tag, count }) => (
-          <Link key={tag} className="tag" href={`/tags/${tag}/`}>
+          <Link key={tag} className="tag" href={`/tags/${encodeURIComponent(tag)}/`}>
             #{tag} ({count})
           </Link>
         ))}

@@ -1,12 +1,12 @@
 {
   "name": "blogsite",
+  "private": true,
   "type": "module",
   "version": "1.0.0",
   "scripts": {
     "dev": "bun --bun next dev",
     "build": "bun --bun next build && bun --bun x pagefind --site out",
-    "start": "bun --bun next start",
-    "check": "bun --bun tsc --noEmit"
+    "check": "bun --bun next typegen && bun --bun tsc --noEmit"
   },
   "dependencies": {
     "github-slugger": "^2.0.0",
@@ -18,7 +18,6 @@
     "rehype-pretty-code": "^0.14.6",
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.1",
-    "sharp": "^0.35.6",
     "shiki": "^4.6.1",
     "zod": "^4.6.7"
   },
@@ -29,6 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "pagefind": "^1.6.0",
     "satori": "^0.64.3",
+    "sharp": "^0.35.6",
     "typescript": "^5.7.0"
   }
 }

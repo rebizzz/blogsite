@@ -8,7 +8,7 @@ import { VisitorCounter } from '@/components/VisitorCounter';
 import { siteConfig } from '@/config/site';
 import { formatDate, getPostBySlug, getPublishedPosts } from '@/lib/content';
 import { MdxContent } from '@/lib/mdx';
-import { getSiteUrl, withBase } from '@/utils/url';
+import { getSiteUrl, toTransitionId, withBase } from '@/utils/url';
 
 interface PostPageProps {
   readonly params: Promise<{ readonly slug: string }>;
@@ -77,12 +77,14 @@ export default async function PostPage({ params }: PostPageProps) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="reading-progress" aria-hidden="true" />
 
       <article data-pagefind-body="">
-        <h1 style={{ viewTransitionName: `post-title-${post.slug}` }}>{post.meta.title}</h1>
+        <h1 style={{ viewTransitionName: toTransitionId('post-title', post.slug) }}>
+          {post.meta.title}
+        </h1>
         <div className="post-meta">
           <time dateTime={post.meta.date.toISOString()}>{formatDate(post.meta.date)}</time>
           <span> · {post.readingTime} min read</span>
@@ -98,7 +100,7 @@ export default async function PostPage({ params }: PostPageProps) {
         {post.meta.tags.length > 0 && (
           <div className="tags">
             {post.meta.tags.map((tag) => (
-              <Link key={tag} className="tag" href={`/tags/${tag}/`}>
+              <Link key={tag} className="tag" href={`/tags/${encodeURIComponent(tag)}/`}>
                 #{tag}
               </Link>
             ))}

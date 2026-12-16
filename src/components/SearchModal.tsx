@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getBasePath } from '@/utils/url';
+import { getBasePath, withBase } from '@/utils/url';
 
 interface SearchResultItem {
   readonly url: string;
@@ -22,7 +22,11 @@ interface PagefindModule {
     query: string,
     options: Record<string, unknown>,
     delayMs: number,
-  ) => Promise<{ results: Array<{ data: () => Promise<{ url: string; meta?: { title?: string }; excerpt?: string }> }> } | null>;
+  ) => Promise<{
+    results: Array<{
+      data: () => Promise<{ url: string; meta?: { title?: string }; excerpt?: string }>;
+    }>;
+  } | null>;
 }
 
 const BASE = getBasePath();
@@ -45,29 +49,60 @@ function toRouterPath(url: string): string {
   return url;
 }
 
+function isPagefindModule(mod: unknown): mod is PagefindModule {
+  return (
+    mod !== null &&
+    typeof mod === 'object' &&
+    typeof (mod as PagefindModule).init === 'function' &&
+    typeof (mod as PagefindModule).debouncedSearch === 'function'
+  );
+}
+
+/** Safely renders Pagefind excerpts preserving only `<mark>` highlights. */
+function Excerpt({ html }: { readonly html: string }) {
+  const parts = html.split(/(<mark>.*?<\/mark>)/gi);
+  return (
+    <span>
+      {parts.map((part, i) => {
+        const match = /^<mark>(.*)<\/mark>$/i.exec(part);
+        if (match) {
+          return <mark key={i}>{match[1].replace(/<[^>]*>/g, '')}</mark>;
+        }
+        return <Fragment key={i}>{part.replace(/<[^>]*>/g, '')}</Fragment>;
+      })}
+    </span>
+  );
+}
+
 export function SearchModal() {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const pagefindRef = useRef<PagefindModule | null>(null);
+  const pagefindPromiseRef = useRef<Promise<PagefindModule | null> | null>(null);
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const [state, setState] = useState<SearchState>({ status: 'idle' });
 
-  const loadPagefind = useCallback(async (): Promise<PagefindModule | null> => {
-    if (pagefindRef.current) return pagefindRef.current;
-    try {
-      const pfUrl = `${BASE}/pagefind/pagefind.js`;
-      const mod = (await import(/* webpackIgnore: true */ pfUrl)) as PagefindModule;
-      await mod.init();
-      pagefindRef.current = mod;
-      return mod;
-    } catch {
-      setState({ status: 'error' });
-      return null;
-    }
+  const loadPagefind = useCallback((): Promise<PagefindModule | null> => {
+    if (pagefindPromiseRef.current) return pagefindPromiseRef.current;
+
+    const promise = (async () => {
+      try {
+        const pfUrl = `${BASE}/pagefind/pagefind.js`;
+        const mod: unknown = await import(/* webpackIgnore: true */ pfUrl);
+        if (!isPagefindModule(mod)) throw new Error('Invalid Pagefind module');
+        await mod.init();
+        return mod;
+      } catch {
+        pagefindPromiseRef.current = null;
+        return null;
+      }
+    })();
+
+    pagefindPromiseRef.current = promise;
+    return promise;
   }, []);
 
   const openSearch = useCallback(() => {
@@ -85,7 +120,7 @@ export function SearchModal() {
   useEffect(() => {
     const onOpen = () => openSearch();
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof HTMLElement ? e.target : null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return;
 
@@ -116,26 +151,34 @@ export function SearchModal() {
 
     let cancelled = false;
     void (async () => {
-      const pf = await loadPagefind();
-      if (!pf || cancelled) return;
-      const res = await pf.debouncedSearch(trimmed, {}, 120);
-      if (!res || cancelled) return;
-      if (res.results.length === 0) {
-        setState({ status: 'empty' });
+      try {
+        const pf = await loadPagefind();
+        if (cancelled) return;
+        if (!pf) {
+          setState({ status: 'error' });
+          return;
+        }
+        const res = await pf.debouncedSearch(trimmed, {}, 120);
+        if (!res || cancelled) return;
+        if (res.results.length === 0) {
+          setState({ status: 'empty' });
+          setActiveIndex(-1);
+          return;
+        }
+        const rawItems = await Promise.all(res.results.slice(0, 8).map((r) => r.data()));
+        if (cancelled) return;
+        setState({
+          status: 'results',
+          items: rawItems.map((item) => ({
+            url: toRouterPath(item.url),
+            title: item.meta?.title || item.url,
+            excerpt: item.excerpt || '',
+          })),
+        });
         setActiveIndex(-1);
-        return;
+      } catch {
+        if (!cancelled) setState({ status: 'error' });
       }
-      const rawItems = await Promise.all(res.results.slice(0, 8).map((r) => r.data()));
-      if (cancelled) return;
-      setState({
-        status: 'results',
-        items: rawItems.map((item) => ({
-          url: toRouterPath(item.url),
-          title: item.meta?.title || item.url,
-          excerpt: item.excerpt || '',
-        })),
-      });
-      setActiveIndex(-1);
     })();
 
     return () => {
@@ -143,12 +186,22 @@ export function SearchModal() {
     };
   }, [query, loadPagefind]);
 
+  const activeItems =
+    state.status === 'idle' ? QUICK_LINKS : state.status === 'results' ? state.items : [];
+
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    const option = listRef.current?.querySelector<HTMLElement>(`#search-opt-${activeIndex}`);
+    option?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
   const navigateTo = (url: string) => {
     closeSearch();
     router.push(url);
+    window.requestAnimationFrame(() => {
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    });
   };
-
-  const activeItems = state.status === 'idle' ? QUICK_LINKS : state.status === 'results' ? state.items : [];
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (activeItems.length === 0) return;
@@ -180,10 +233,13 @@ export function SearchModal() {
           ref={inputRef}
           type="search"
           id="search-input"
+          role="combobox"
           placeholder="Search posts and notes..."
           autoComplete="off"
           aria-autocomplete="list"
           aria-controls="search-results"
+          aria-expanded={activeItems.length > 0}
+          aria-activedescendant={activeIndex >= 0 ? `search-opt-${activeIndex}` : undefined}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleInputKeyDown}
@@ -192,46 +248,45 @@ export function SearchModal() {
           Esc
         </button>
       </div>
+
+      {state.status === 'error' && (
+        <p className="search-empty" role="status" aria-live="polite">
+          Run <code>bun run build</code> to generate the search index.
+        </p>
+      )}
+      {state.status === 'empty' && (
+        <p className="search-empty" role="status" aria-live="polite">
+          No results found.
+        </p>
+      )}
+
       <ul ref={listRef} className="search-results" id="search-results" role="listbox">
-        {state.status === 'idle' &&
-          QUICK_LINKS.map((item, idx) => (
-            <li key={item.url} role="option" aria-selected={idx === activeIndex}>
-              <a
-                href={item.url}
-                className={idx === activeIndex ? 'is-active' : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateTo(item.url);
-                }}
-              >
-                <strong>{item.title}</strong>
+        {activeItems.map((item, idx) => (
+          <li
+            key={item.url}
+            id={`search-opt-${idx}`}
+            role="option"
+            aria-selected={idx === activeIndex}
+          >
+            <a
+              href={withBase(item.url)}
+              className={idx === activeIndex ? 'is-active' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo(item.url);
+              }}
+            >
+              <strong>{item.title}</strong>
+              {state.status === 'idle' ? (
                 <span>{item.excerpt}</span>
-              </a>
-            </li>
-          ))}
-        {state.status === 'error' && (
-          <li className="search-empty">
-            Run <code>bun run build</code> to generate the search index.
+              ) : (
+                <Excerpt html={item.excerpt} />
+              )}
+            </a>
           </li>
-        )}
-        {state.status === 'empty' && <li className="search-empty">No results found.</li>}
-        {state.status === 'results' &&
-          state.items.map((item, idx) => (
-            <li key={item.url} role="option" aria-selected={idx === activeIndex}>
-              <a
-                href={item.url}
-                className={idx === activeIndex ? 'is-active' : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateTo(item.url);
-                }}
-              >
-                <strong>{item.title}</strong>
-                <span dangerouslySetInnerHTML={{ __html: item.excerpt }} />
-              </a>
-            </li>
-          ))}
+        ))}
       </ul>
+
       <div className="search-footer" aria-hidden="true">
         <span>
           <kbd>↑</kbd>

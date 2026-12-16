@@ -25,12 +25,19 @@ export function BackToTop() {
     };
   }, []);
 
+  const handleClick = () => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
+
   return (
     <button
       type="button"
       className={`back-to-top${visible ? ' is-visible' : ''}`}
       aria-label="Scroll to top"
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      aria-hidden={!visible}
+      hidden={!visible}
+      onClick={handleClick}
     >
       ↑
     </button>

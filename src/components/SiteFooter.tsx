@@ -2,20 +2,31 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { siteConfig } from '@/config/site';
-import { withBase } from '@/utils/url';
+import { useEffect, useRef, useState } from 'react';
+import { SocialLinks } from '@/components/SocialLinks';
 
 export function SiteFooter() {
   const pathname = usePathname();
+  const initialRef = useRef(true);
   const [weight, setWeight] = useState('');
 
   useEffect(() => {
-    const nav = performance.getEntriesByType('navigation')[0] as
-      | PerformanceNavigationTiming
-      | undefined;
-    const bytes = nav?.transferSize || document.documentElement.outerHTML.length;
-    setWeight(`${(bytes / 1024).toFixed(1)} KB`);
+    const rafId = window.requestAnimationFrame(() => {
+      let bytes = 0;
+      if (initialRef.current) {
+        initialRef.current = false;
+        const nav = performance.getEntriesByType('navigation')[0];
+        if (nav instanceof PerformanceNavigationTiming && nav.transferSize > 0) {
+          bytes = nav.transferSize;
+        }
+      }
+      if (!bytes) {
+        bytes = new Blob([document.documentElement.outerHTML]).size;
+      }
+      setWeight(`${(bytes / 1024).toFixed(1)} KB`);
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
   }, [pathname]);
 
   return (
@@ -23,16 +34,7 @@ export function SiteFooter() {
       <div className="footer-links">
         <Link href="/now">/now</Link>
         <Link href="/colophon">/colophon</Link>
-        {siteConfig.socials.map((s) => (
-          <a
-            key={s.label}
-            href={withBase(s.href)}
-            target={s.href.startsWith('http') ? '_blank' : undefined}
-            rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-          >
-            {s.label}
-          </a>
-        ))}
+        <SocialLinks />
       </div>
       <span className="page-weight" title="Approximate rendered document weight">
         {weight}

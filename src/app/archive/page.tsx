@@ -12,7 +12,7 @@ export default async function ArchivePage() {
   const byYear = new Map<number, Post[]>();
 
   for (const post of posts) {
-    const year = post.meta.date.getFullYear();
+    const year = post.meta.date.getUTCFullYear();
     byYear.set(year, [...(byYear.get(year) ?? []), post]);
   }
 

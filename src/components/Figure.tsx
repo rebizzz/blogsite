@@ -39,7 +39,7 @@ export function Figure({
           className="figure-trigger"
           data-lightbox-src={resolvedSrc}
           data-lightbox-alt={caption || alt}
-          aria-label={alt || 'Open image'}
+          aria-label={alt ? `View larger: ${alt}` : 'View larger image'}
         >
           {img}
         </button>

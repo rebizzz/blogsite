@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
           Skip to content
         </a>
         <SiteHeader />
-        <main id="main-content">
+        <main id="main-content" tabIndex={-1}>
           <PageTransition>{children}</PageTransition>
         </main>
         <SiteFooter />

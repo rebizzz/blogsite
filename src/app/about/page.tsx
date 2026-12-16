@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
+import { SocialLinks } from '@/components/SocialLinks';
 import { siteConfig } from '@/config/site';
-import { withBase } from '@/utils/url';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -21,19 +21,7 @@ export default function AboutPage() {
       </p>
 
       <h2>Elsewhere</h2>
-      <ul className="social-list">
-        {siteConfig.socials.map((s) => (
-          <li key={s.label}>
-            <a
-              href={withBase(s.href)}
-              target={s.href.startsWith('http') ? '_blank' : undefined}
-              rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-            >
-              {s.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <SocialLinks className="social-list" wrapInList />
     </>
   );
 }

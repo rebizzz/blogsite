@@ -17,18 +17,21 @@ function MdxLink({ href = '', children, ...rest }: AnchorHTMLAttributes<HTMLAnch
       </Link>
     );
   }
-  if (href.startsWith('#')) {
+  if (href.startsWith('#') || /^(mailto:|tel:)/i.test(href)) {
     return (
       <a href={href} {...rest}>
         {children}
       </a>
     );
   }
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
-      {children}
-    </a>
-  );
+  if (/^(https?:|\/\/)/i.test(href)) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>
+        {children}
+      </a>
+    );
+  }
+  return <span {...rest}>{children}</span>;
 }
 
 const mdxComponents = {
