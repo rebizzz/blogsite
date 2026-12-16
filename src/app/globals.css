@@ -237,29 +237,17 @@ nav.site-nav a[aria-current='page'] {
 }
 
 .theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.5rem;
-  font-size: 0.8rem;
   font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
   cursor: pointer;
 }
 
 .theme-toggle:hover {
   color: var(--fg);
-  border-color: var(--muted);
-}
-
-.theme-dot {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: var(--accent);
 }
 
 h1, h2, h3, h4 {
@@ -1586,7 +1574,7 @@ dialog.search-modal[open]::backdrop {
   transform: translateX(3px);
 }
 
-:is(.search-trigger, .theme-toggle, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .post-nav-link) {
+:is(.search-trigger, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .post-nav-link) {
   transition:
     color 0.15s ease,
     background-color 0.15s ease,
@@ -1596,12 +1584,12 @@ dialog.search-modal[open]::backdrop {
 }
 
 @media (hover: hover) {
-  :is(.search-trigger, .theme-toggle, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .post-nav-link):hover {
+  :is(.search-trigger, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .post-nav-link):hover {
     transform: translateY(-1.5px);
   }
 }
 
-:is(.search-trigger, .theme-toggle, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .copy-btn, .post-nav-link):active {
+:is(.search-trigger, .btn-primary, .btn-secondary, a.tag, button.tag-btn, .copy-btn, .post-nav-link):active {
   transform: translateY(1px) scale(0.97);
   transition-duration: 0.08s;
 }

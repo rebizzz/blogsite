@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import { ThemeToggle } from '@/components/ThemeToggle';
 import { siteConfig } from '@/config/site';
 
 const NAV_ITEMS = [
@@ -91,7 +90,6 @@ export function SiteHeader() {
         >
           Search <kbd>/</kbd>
         </button>
-        <ThemeToggle />
       </nav>
     </header>
   );

@@ -97,8 +97,7 @@ export function ThemeToggle() {
       aria-label={`Theme: ${LABELS[mode]} (click to cycle)`}
       title={`Theme: ${LABELS[mode]}`}
     >
-      <span className="theme-dot" aria-hidden="true" />
-      <span>{LABELS[mode]}</span>
+      [{LABELS[mode]}]
     </button>
   );
 }

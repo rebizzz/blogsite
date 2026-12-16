@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SocialLinks } from '@/components/SocialLinks';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export function SiteFooter() {
   const pathname = usePathname();
@@ -37,6 +38,7 @@ export function SiteFooter() {
         <SocialLinks />
       </div>
       <div className="footer-meta">
+        <ThemeToggle />
         <button
           type="button"
           className="shortcuts-trigger"
