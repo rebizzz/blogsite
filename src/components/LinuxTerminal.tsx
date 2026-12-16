@@ -93,14 +93,24 @@ function getXtermTheme(dark: boolean) {
 
 function buildMotd(postCount: number, noteCount: number, tagCount: number): string {
   return [
-    `Welcome to ${siteConfig.title} — Linux 7.x (unkernel wasm)`,
-    `─────────────────────────────────────────────────────────`,
-    `  posts: ${postCount}  |  notes: ${noteCount}  |  tags: ${tagCount}  |  mount: /mnt/blog`,
     ``,
-    `  Blog commands:  posts, notes, tags, open <slug>,`,
-    `                  theme <auto|light|dark>, neofetch, help`,
-    `  Linux tools:    ls, cat, grep, vi, uname -a, /proc`,
+    `  \x1b[1;34m${siteConfig.title}\x1b[0m \x1b[90m— Linux 7.x (unkernel wasm)\x1b[0m`,
+    `  \x1b[90m──────────────────────────────────────────────\x1b[0m`,
+    `  posts: ${postCount}  ·  notes: ${noteCount}  ·  tags: ${tagCount}  ·  mount: /mnt/blog`,
     ``,
+    `  \x1b[34mposts\x1b[0m, \x1b[34mnotes\x1b[0m, \x1b[34mtags\x1b[0m      list blog content`,
+    `  \x1b[34mopen <slug>\x1b[0m           open post in browser`,
+    `  \x1b[34mtheme <auto|light|dark>\x1b[0m switch site theme`,
+    `  \x1b[34mneofetch\x1b[0m, \x1b[34mhelp\x1b[0m        system info & commands`,
+    ``,
+  ].join('\n');
+}
+
+function buildPlainMotd(postCount: number, noteCount: number, tagCount: number): string {
+  return [
+    `${siteConfig.title} — Linux 7.x (unkernel wasm)`,
+    `posts: ${postCount} | notes: ${noteCount} | tags: ${tagCount} | mount: /mnt/blog`,
+    `commands: posts, notes, tags, open <slug>, theme <auto|light|dark>, neofetch, help`,
   ].join('\n');
 }
 
@@ -111,10 +121,37 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
     write: (data: string) => void;
     stop: () => Promise<unknown>;
   } | null>(null);
-  const termRef = useRef<{ clear: () => void; focus: () => void } | null>(null);
+  const termRef = useRef<{
+    clear: () => void;
+    focus: () => void;
+    buffer: {
+      active: {
+        length: number;
+        getLine: (y: number) => { translateToString: (trimRight?: boolean) => string } | undefined;
+      };
+    };
+  } | null>(null);
 
   const [status, setStatus] = useState<VmStatus>('booting');
   const [bootId, setBootId] = useState(0);
+  const [copyLabel, setCopyLabel] = useState('copy');
+
+  const copyLogs = useCallback(async () => {
+    const buf = termRef.current?.buffer.active;
+    if (!buf) return;
+    const lines: string[] = [];
+    for (let i = 0; i < buf.length; i++) {
+      lines.push(buf.getLine(i)?.translateToString(true) ?? '');
+    }
+    while (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopyLabel('copied!');
+    } catch {
+      setCopyLabel('failed');
+    }
+    window.setTimeout(() => setCopyLabel('copy'), 1500);
+  }, []);
 
   const sendCommand = useCallback((cmd: string) => {
     vmRef.current?.write(`${cmd}\n`);
@@ -165,6 +202,7 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         media.addEventListener('change', syncTheme);
 
         const motdText = buildMotd(posts.length, notes.length, tags.length);
+        const plainMotd = buildPlainMotd(posts.length, notes.length, tags.length);
         const totalWords = posts.reduce((acc, p) => acc + p.wordCount, 0);
 
         const postTree: Record<string, string> = {};
@@ -176,20 +214,18 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
           noteTree[`${n.slug}.md`] = `# ${n.title}\nDate: ${n.date}\n\n${n.content}`;
         }
 
-        term.writeln('\x1b[90mBooting Linux 7.x kernel (unkernel.wasm)...\x1b[0m');
-
         const vm = await createKernel({
           kernel: withBase('/unkernel/unkernel.wasm'),
           mounts: {
             '/mnt/blog': {
               'README.md': `${siteConfig.title}\n${siteConfig.description}\n`,
-              etc: { motd: motdText },
+              etc: { motd: `${plainMotd}\n` },
               posts: postTree,
               notes: noteTree,
             },
           },
           commands: {
-            motd: () => motdText,
+            motd: () => `${motdText}\n`,
             posts: () =>
               posts
                 .map((p) => `${p.date}  ${String(p.readingTime).padStart(2)}m  ${p.slug.padEnd(18)}  ${p.title}`)
@@ -250,8 +286,21 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
 
         vmRef.current = vm;
         const decoder = new TextDecoder();
+        let seededMotd = false;
+        let bufferTail = '';
+
         unsubOutput = vm.onOutput((bytes) => {
-          term.write(decoder.decode(bytes, { stream: true }));
+          const text = decoder.decode(bytes, { stream: true });
+          if (!seededMotd) {
+            bufferTail = (bufferTail + text).slice(-64);
+            if (bufferTail.includes('# ')) {
+              seededMotd = true;
+              const b64 = btoa(`${plainMotd}\n`);
+              vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
+              return;
+            }
+          }
+          term.write(text);
         });
 
         term.onData((data) => {
@@ -267,9 +316,6 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
 
         setStatus('ready');
         term.focus();
-
-        // Populate /etc/motd inside the guest and print it cleanly
-        vm.write('cp /mnt/blog/etc/motd /etc/motd 2>/dev/null; clear; cat /etc/motd\n');
 
         void vm.exited.then(() => {
           if (!disposed) setStatus('exited');
@@ -310,18 +356,26 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
         <div className="terminal-actions">
           <button
             type="button"
-            className="copy-btn"
-            onClick={() => termRef.current?.clear()}
+            className="terminal-action"
+            onClick={() => void copyLogs()}
             disabled={status !== 'ready'}
           >
-            clear
+            [{copyLabel}]
           </button>
           <button
             type="button"
-            className="copy-btn"
+            className="terminal-action"
+            onClick={() => termRef.current?.clear()}
+            disabled={status !== 'ready'}
+          >
+            [clear]
+          </button>
+          <button
+            type="button"
+            className="terminal-action"
             onClick={() => setBootId((n) => n + 1)}
           >
-            reboot
+            [reboot]
           </button>
         </div>
       </div>
