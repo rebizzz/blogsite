@@ -87,7 +87,10 @@ export default async function PostPage({ params }: PostPageProps) {
         </h1>
         <div className="post-meta">
           <time dateTime={post.meta.date.toISOString()}>{formatDate(post.meta.date)}</time>
-          <span> · {post.readingTime} min read</span>
+          <span>
+            {' '}
+            · {post.wordCount.toLocaleString()} words · {post.readingTime} min read
+          </span>
           <VisitorCounter slug={post.slug} />
         </div>
 

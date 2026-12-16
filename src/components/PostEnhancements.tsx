@@ -41,48 +41,72 @@ function initCopyButtons(container: Element): () => void {
   const cleanups: Array<() => void> = [];
 
   container.querySelectorAll<HTMLPreElement>('pre').forEach((pre) => {
-    const host = pre.closest<HTMLElement>('figure[data-rehype-pretty-code-figure]') ?? pre;
+    const figure = pre.closest<HTMLElement>('figure[data-rehype-pretty-code-figure]');
+    const host = figure ?? pre;
     if (host.querySelector('.code-bar') || host.querySelector('.copy-btn')) return;
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'copy-btn';
-    btn.setAttribute('aria-live', 'polite');
-    btn.textContent = 'Copy';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.setAttribute('aria-live', 'polite');
+    copyBtn.textContent = 'Copy';
 
     let resetTimer: number | undefined;
-    const onClick = async () => {
+    const onCopy = async () => {
       const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
       window.clearTimeout(resetTimer);
       try {
         await navigator.clipboard.writeText(code);
-        btn.textContent = 'Copied!';
+        copyBtn.textContent = 'Copied!';
       } catch {
-        btn.textContent = 'Failed';
+        copyBtn.textContent = 'Failed';
       }
       resetTimer = window.setTimeout(() => {
-        btn.textContent = 'Copy';
+        copyBtn.textContent = 'Copy';
       }, 1500);
     };
+    copyBtn.addEventListener('click', onCopy);
 
-    btn.addEventListener('click', onClick);
+    if (figure) {
+      const wrapBtn = document.createElement('button');
+      wrapBtn.type = 'button';
+      wrapBtn.className = 'copy-btn wrap-btn';
+      wrapBtn.setAttribute('aria-pressed', 'false');
+      wrapBtn.textContent = 'Wrap';
+      const onWrap = () => {
+        const wrapped = pre.dataset.wrap === 'true';
+        pre.dataset.wrap = wrapped ? 'false' : 'true';
+        wrapBtn.setAttribute('aria-pressed', wrapped ? 'false' : 'true');
+      };
+      wrapBtn.addEventListener('click', onWrap);
 
-    if (host !== pre) {
+      const titleEl = figure.querySelector<HTMLElement>('figcaption[data-rehype-pretty-code-title]');
+      const titleText = titleEl?.textContent?.trim();
+      if (titleEl) titleEl.hidden = true;
+
       const lang = pre.dataset.language || 'text';
       const bar = document.createElement('div');
       bar.className = 'code-bar';
+
       const label = document.createElement('span');
       label.className = 'code-lang';
-      label.textContent = `$ ${lang}`;
-      bar.append(label, btn);
-      host.insertBefore(bar, pre);
+      label.textContent = titleText ? `$ ${lang} · ${titleText}` : `$ ${lang}`;
+
+      const actions = document.createElement('div');
+      actions.className = 'code-actions';
+      actions.append(wrapBtn, copyBtn);
+
+      bar.append(label, actions);
+      figure.insertBefore(bar, pre);
+
+      cleanups.push(() => wrapBtn.removeEventListener('click', onWrap));
     } else {
-      host.appendChild(btn);
+      host.appendChild(copyBtn);
     }
 
     cleanups.push(() => {
       window.clearTimeout(resetTimer);
-      btn.removeEventListener('click', onClick);
+      copyBtn.removeEventListener('click', onCopy);
     });
   });
 
@@ -152,13 +176,44 @@ function initFootnotePopovers(container: Element, popover: HTMLDivElement | null
 
   let hideTimer: number | undefined;
   let activeAnchor: HTMLAnchorElement | null = null;
+  let openedAt = 0;
   const cleanups: Array<() => void> = [];
 
   const hide = () => {
     window.clearTimeout(hideTimer);
     popover.hidden = true;
+    popover.classList.remove('is-above');
     activeAnchor?.removeAttribute('aria-describedby');
     activeAnchor = null;
+  };
+
+  const positionPopover = (anchor: HTMLAnchorElement) => {
+    const rect = anchor.getBoundingClientRect();
+    const offsetParent = popover.offsetParent instanceof HTMLElement ? popover.offsetParent : null;
+    const parentRect = offsetParent
+      ? offsetParent.getBoundingClientRect()
+      : { left: -window.scrollX, top: -window.scrollY };
+
+    const clientW = document.documentElement.clientWidth;
+    const popoverWidth = Math.min(320, clientW - 24);
+    const minLeft = 12 - parentRect.left;
+    const maxLeft = clientW - 12 - popoverWidth - parentRect.left;
+    const desiredLeft = rect.left - parentRect.left - popoverWidth / 2 + rect.width / 2;
+    const clampedLeft = Math.max(minLeft, Math.min(desiredLeft, maxLeft));
+    const anchorCenterX = rect.left - parentRect.left + rect.width / 2;
+    const arrowX = Math.max(14, Math.min(popoverWidth - 14, anchorCenterX - clampedLeft));
+
+    const popoverHeight = popover.offsetHeight;
+    const flipAbove =
+      rect.bottom + 10 + popoverHeight > window.innerHeight - 12 &&
+      rect.top - 10 - popoverHeight > 12;
+
+    popover.classList.toggle('is-above', flipAbove);
+    popover.style.setProperty('--arrow-x', `${arrowX}px`);
+    popover.style.left = `${clampedLeft}px`;
+    popover.style.top = flipAbove
+      ? `${rect.top - parentRect.top - popoverHeight - 10}px`
+      : `${rect.bottom - parentRect.top + 10}px`;
   };
 
   const show = (anchor: HTMLAnchorElement) => {
@@ -174,29 +229,15 @@ function initFootnotePopovers(container: Element, popover: HTMLDivElement | null
     clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
 
     popover.replaceChildren(...clone.childNodes);
+    const wasHidden = popover.hidden || activeAnchor !== anchor;
     popover.hidden = false;
 
     activeAnchor?.removeAttribute('aria-describedby');
     activeAnchor = anchor;
     anchor.setAttribute('aria-describedby', popover.id);
+    if (wasHidden) openedAt = performance.now();
 
-    const rect = anchor.getBoundingClientRect();
-    const offsetParent = popover.offsetParent instanceof HTMLElement ? popover.offsetParent : null;
-    const parentRect = offsetParent
-      ? offsetParent.getBoundingClientRect()
-      : { left: -window.scrollX, top: -window.scrollY };
-
-    const popoverWidth = Math.min(320, window.innerWidth - 24);
-    const minLeft = 12 - parentRect.left;
-    const maxLeft = window.innerWidth - 12 - popoverWidth - parentRect.left;
-    const desiredLeft = rect.left - parentRect.left - popoverWidth / 2 + rect.width / 2;
-    const clampedLeft = Math.max(minLeft, Math.min(desiredLeft, maxLeft));
-    const anchorCenterX = rect.left - parentRect.left + rect.width / 2;
-    const arrowX = Math.max(14, Math.min(popoverWidth - 14, anchorCenterX - clampedLeft));
-
-    popover.style.setProperty('--arrow-x', `${arrowX}px`);
-    popover.style.top = `${rect.bottom - parentRect.top + 10}px`;
-    popover.style.left = `${clampedLeft}px`;
+    positionPopover(anchor);
   };
 
   const scheduleHide = () => {
@@ -206,23 +247,31 @@ function initFootnotePopovers(container: Element, popover: HTMLDivElement | null
   container.querySelectorAll<HTMLAnchorElement>('a[data-footnote-ref]').forEach((anchor) => {
     const onEnter = () => show(anchor);
     const onLeave = () => scheduleHide();
+    const onBlur = (e: FocusEvent) => {
+      if (e.relatedTarget instanceof Node && popover.contains(e.relatedTarget)) return;
+      scheduleHide();
+    };
     const onClick = (e: MouseEvent) => {
       e.preventDefault();
-      if (!popover.hidden && activeAnchor === anchor) hide();
-      else show(anchor);
+      // Ignore toggle-close if hover/focus just opened it within the same tap/click
+      if (!popover.hidden && activeAnchor === anchor && performance.now() - openedAt > 250) {
+        hide();
+      } else {
+        show(anchor);
+      }
     };
 
     anchor.addEventListener('mouseenter', onEnter);
     anchor.addEventListener('focus', onEnter);
     anchor.addEventListener('mouseleave', onLeave);
-    anchor.addEventListener('blur', onLeave);
+    anchor.addEventListener('blur', onBlur);
     anchor.addEventListener('click', onClick);
 
     cleanups.push(() => {
       anchor.removeEventListener('mouseenter', onEnter);
       anchor.removeEventListener('focus', onEnter);
       anchor.removeEventListener('mouseleave', onLeave);
-      anchor.removeEventListener('blur', onLeave);
+      anchor.removeEventListener('blur', onBlur);
       anchor.removeEventListener('click', onClick);
     });
   });
@@ -236,17 +285,22 @@ function initFootnotePopovers(container: Element, popover: HTMLDivElement | null
     const target = e.target instanceof Node ? e.target : null;
     if (target && !popover.contains(target) && !activeAnchor?.contains(target)) hide();
   };
+  const onResize = () => {
+    if (!popover.hidden && activeAnchor) positionPopover(activeAnchor);
+  };
 
   popover.addEventListener('mouseenter', onPopoverEnter);
   popover.addEventListener('mouseleave', scheduleHide);
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('click', onDocClick);
+  window.addEventListener('resize', onResize, { passive: true });
 
   cleanups.push(() => {
     popover.removeEventListener('mouseenter', onPopoverEnter);
     popover.removeEventListener('mouseleave', scheduleHide);
     document.removeEventListener('keydown', onKeyDown);
     document.removeEventListener('click', onDocClick);
+    window.removeEventListener('resize', onResize);
   });
 
   return () => {

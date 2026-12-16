@@ -60,8 +60,11 @@ export function MdxContent({ source }: MdxContentProps) {
             [
               rehypePrettyCode,
               {
-                theme: 'github-dark',
-                keepBackground: true,
+                theme: {
+                  light: 'github-light',
+                  dark: 'github-dark',
+                },
+                keepBackground: false,
               },
             ],
           ],

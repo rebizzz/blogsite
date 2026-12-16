@@ -32,13 +32,24 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-links">
-        <Link href="/now">/now</Link>
-        <Link href="/colophon">/colophon</Link>
+        <Link href="/now/">/now</Link>
+        <Link href="/colophon/">/colophon</Link>
         <SocialLinks />
       </div>
-      <span className="page-weight" title="Exit status 0 · Approximate rendered document weight">
-        [0]{weight ? ` · ${weight}` : ''}
-      </span>
+      <div className="footer-meta">
+        <button
+          type="button"
+          className="shortcuts-trigger"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts'))}
+          aria-label="Keyboard shortcuts (?)"
+          title="Keyboard shortcuts (?)"
+        >
+          [?]
+        </button>
+        <span className="page-weight" title="Exit status 0 · Approximate rendered document weight">
+          [0]{weight ? ` · ${weight}` : ''}
+        </span>
+      </div>
     </footer>
   );
 }

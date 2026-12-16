@@ -22,8 +22,13 @@ export async function GET() {
   const itemsXml = posts
     .map((post) => {
       const link = new URL(withBase(`/posts/${post.slug}/`), origin).href;
-      const desc = post.meta.description ? `<description>${escapeXml(post.meta.description)}</description>` : '';
-      return `<item><title>${escapeXml(post.meta.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid>${desc}<pubDate>${post.meta.date.toUTCString()}</pubDate></item>`;
+      const desc = post.meta.description
+        ? `<description>${escapeXml(post.meta.description)}</description>`
+        : '';
+      const categories = post.meta.tags
+        .map((tag) => `<category>${escapeXml(tag)}</category>`)
+        .join('');
+      return `<item><title>${escapeXml(post.meta.title)}</title><link>${escapeXml(link)}</link><guid isPermaLink="true">${escapeXml(link)}</guid>${desc}${categories}<pubDate>${post.meta.date.toUTCString()}</pubDate></item>`;
     })
     .join('');
 

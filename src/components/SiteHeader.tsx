@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { siteConfig } from '@/config/site';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Home' },
-  { href: '/posts', label: 'Posts' },
-  { href: '/notes', label: 'Notes' },
-  { href: '/archive', label: 'Archive' },
-  { href: '/tags', label: 'Tags' },
-  { href: '/about', label: 'About' },
+  { href: '/posts/', label: 'Posts' },
+  { href: '/notes/', label: 'Notes' },
+  { href: '/archive/', label: 'Archive' },
+  { href: '/tags/', label: 'Tags' },
+  { href: '/about/', label: 'About' },
 ] as const;
 
 function normalizeRoute(pathname: string): string {
@@ -23,20 +24,44 @@ export function SiteHeader() {
   const current = normalizeRoute(pathname);
   const navRef = useRef<HTMLElement>(null);
 
-  const isActive = (href: string) =>
-    href === '/' ? current === '/' : current === href || current.startsWith(`${href}/`);
+  const isActive = (href: string) => {
+    const clean = normalizeRoute(href);
+    return clean === '/' ? current === '/' : current === clean || current.startsWith(`${clean}/`);
+  };
 
-  useLayoutEffect(() => {
+  const measureIndicator = useCallback(() => {
     const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
-    if (!nav || !active) {
-      nav?.style.setProperty('--nav-w', '0');
+    if (!nav) return;
+    const active = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!active) {
+      nav.style.setProperty('--nav-w', '0');
       return;
     }
-    nav.style.setProperty('--nav-x', `${active.offsetLeft}px`);
-    nav.style.setProperty('--nav-y', `${active.offsetTop + active.offsetHeight + 2}px`);
-    nav.style.setProperty('--nav-w', `${active.offsetWidth}`);
-  }, [current]);
+    const navRect = nav.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    nav.style.setProperty('--nav-x', `${activeRect.left - navRect.left}px`);
+    nav.style.setProperty('--nav-y', `${activeRect.bottom - navRect.top + 2}px`);
+    nav.style.setProperty('--nav-w', `${activeRect.width}`);
+  }, []);
+
+  useLayoutEffect(() => {
+    measureIndicator();
+    const nav = navRef.current;
+    if (!nav || nav.dataset.ready) return;
+    const rafId = window.requestAnimationFrame(() => {
+      nav.dataset.ready = 'true';
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [current, measureIndicator]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const ro = new ResizeObserver(measureIndicator);
+    ro.observe(nav);
+    void document.fonts?.ready.then(measureIndicator);
+    return () => ro.disconnect();
+  }, [measureIndicator]);
 
   return (
     <header className="site-header">
@@ -66,6 +91,7 @@ export function SiteHeader() {
         >
           Search <kbd>/</kbd>
         </button>
+        <ThemeToggle />
       </nav>
     </header>
   );

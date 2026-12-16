@@ -17,7 +17,7 @@ export default function NotFoundPage() {
         <Link className="btn-primary" href="/">
           cd ~
         </Link>
-        <Link className="btn-secondary" href="/posts">
+        <Link className="btn-secondary" href="/posts/">
           Browse posts
         </Link>
         <button

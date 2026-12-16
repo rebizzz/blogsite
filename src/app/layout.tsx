@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { BackToTop } from '@/components/BackToTop';
 import { KeyboardNav } from '@/components/KeyboardNav';
-import { SiteHeader } from '@/components/SiteHeader';
-import { SiteFooter } from '@/components/SiteFooter';
 import { Lightbox } from '@/components/Lightbox';
 import { PageTransition } from '@/components/PageTransition';
 import { SearchModal } from '@/components/SearchModal';
+import { ShortcutsModal } from '@/components/ShortcutsModal';
+import { SiteFooter } from '@/components/SiteFooter';
+import { SiteHeader } from '@/components/SiteHeader';
 import { siteConfig } from '@/config/site';
+import { getAllTags } from '@/lib/content';
 import { getSiteUrl, withBase } from '@/utils/url';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -30,6 +32,7 @@ export const metadata: Metadata = {
   alternates: {
     types: {
       'application/rss+xml': [{ url: withBase('/rss.xml'), title: siteConfig.title }],
+      'application/feed+json': [{ url: withBase('/feed.json'), title: siteConfig.title }],
     },
   },
   openGraph: {
@@ -39,9 +42,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { readonly children: ReactNode }) {
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();`;
+
+export default async function RootLayout({ children }: { readonly children: ReactNode }) {
+  const tags = await getAllTags();
+
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <a className="skip-link" href="#main-content">
           Skip to content
@@ -54,7 +64,8 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
         <BackToTop />
         <KeyboardNav />
         <Lightbox />
-        <SearchModal />
+        <SearchModal tags={tags} />
+        <ShortcutsModal />
       </body>
     </html>
   );

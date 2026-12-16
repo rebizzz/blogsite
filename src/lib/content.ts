@@ -36,6 +36,7 @@ export interface Post {
   readonly slug: string;
   readonly meta: PostMeta;
   readonly content: string;
+  readonly wordCount: number;
   readonly readingTime: number;
   readonly headings: readonly Heading[];
 }
@@ -46,9 +47,12 @@ interface Note {
   readonly content: string;
 }
 
-function getReadingTime(text: string): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 200));
+function getWordCount(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function getReadingTime(wordCount: number): number {
+  return Math.max(1, Math.ceil(wordCount / 200));
 }
 
 /** Formats a Date as YYYY-MM-DD in UTC. */
@@ -151,13 +155,17 @@ async function readCollection<TMeta extends { date: Date; draft: boolean }>(
 /** Returns published posts sorted newest-first (cached per build/request). */
 export const getPublishedPosts = cache(async (): Promise<Post[]> => {
   const items = await readCollection(POSTS_DIR, postSchema);
-  return items.map(({ slug, meta, content }) => ({
-    slug,
-    meta,
-    content,
-    readingTime: getReadingTime(content),
-    headings: extractHeadings(content),
-  }));
+  return items.map(({ slug, meta, content }) => {
+    const wordCount = getWordCount(content);
+    return {
+      slug,
+      meta,
+      content,
+      wordCount,
+      readingTime: getReadingTime(wordCount),
+      headings: extractHeadings(content),
+    };
+  });
 });
 
 /** Returns a single published post by slug, or null if not found. */

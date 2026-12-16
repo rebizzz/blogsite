@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 const CHORD_ROUTES: Record<string, string> = {
   h: '/',
@@ -11,21 +11,33 @@ const CHORD_ROUTES: Record<string, string> = {
   t: '/tags/',
 };
 
-/** Lightweight Vim/Linux `g`-chord navigation (`gh`, `gp`, `gn`, `ga`, `gt`, `gg`, `G`). */
+/** Lightweight Vim/Linux keyboard navigation (`gh`/`gp`/`gn`/`ga`/`gt`, `gg`/`G`, `j`/`k`/`Enter`, `?`). */
 export function KeyboardNav() {
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     let gPending = false;
     let timer: number | undefined;
+    let kbIndex = -1;
 
     const clearPending = () => {
       gPending = false;
       window.clearTimeout(timer);
     };
 
+    const getRows = () => [...document.querySelectorAll<HTMLElement>('.post-list li')];
+
+    const highlightRow = (nextIndex: number) => {
+      const rows = getRows();
+      if (rows.length === 0) return;
+      kbIndex = ((nextIndex % rows.length) + rows.length) % rows.length;
+      rows.forEach((row, i) => row.classList.toggle('is-kb-active', i === kbIndex));
+      rows[kbIndex].scrollIntoView({ block: 'nearest' });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target instanceof HTMLElement ? e.target : null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
@@ -36,6 +48,39 @@ export function KeyboardNav() {
       const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         ? 'auto'
         : 'smooth';
+
+      if (e.key === '?') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('open-shortcuts'));
+        return;
+      }
+
+      if (e.key === 'j') {
+        const rows = getRows();
+        if (rows.length > 0) {
+          e.preventDefault();
+          highlightRow(kbIndex + 1);
+          return;
+        }
+      }
+
+      if (e.key === 'k') {
+        const rows = getRows();
+        if (rows.length > 0) {
+          e.preventDefault();
+          highlightRow(kbIndex <= 0 ? rows.length - 1 : kbIndex - 1);
+          return;
+        }
+      }
+
+      if (e.key === 'Enter' && kbIndex >= 0) {
+        const activeLink = getRows()[kbIndex]?.querySelector<HTMLAnchorElement>('a');
+        if (activeLink) {
+          e.preventDefault();
+          activeLink.click();
+          return;
+        }
+      }
 
       if (e.key === 'G' && !gPending) {
         window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
@@ -65,9 +110,10 @@ export function KeyboardNav() {
     document.addEventListener('keydown', onKeyDown);
     return () => {
       clearPending();
+      getRows().forEach((row) => row.classList.remove('is-kb-active'));
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [router]);
+  }, [router, pathname]);
 
   return null;
 }
