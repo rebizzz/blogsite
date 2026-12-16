@@ -293,21 +293,8 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
 
         vmRef.current = vm;
         const decoder = new TextDecoder();
-        let seededMotd = false;
-        let bufferTail = '';
-
         unsubOutput = vm.onOutput((bytes) => {
-          const text = decoder.decode(bytes, { stream: true });
-          if (!seededMotd) {
-            bufferTail = (bufferTail + text).slice(-64);
-            if (bufferTail.includes('# ')) {
-              seededMotd = true;
-              const b64 = toBase64Utf8(`${plainMotd}\n`);
-              vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
-              return;
-            }
-          }
-          term.write(text);
+          term.write(decoder.decode(bytes, { stream: true }));
         });
 
         term.onData((data) => {
@@ -323,6 +310,13 @@ export function LinuxTerminal({ posts, notes, tags }: LinuxTerminalProps) {
 
         setStatus('ready');
         term.focus();
+
+        // exec() waits until unkernel finishes setting up mounts (/mnt/blog) & host commands
+        await vm.exec('/bin/true').catch(() => {});
+        if (!disposed) {
+          const b64 = toBase64Utf8(`${plainMotd}\n`);
+          vm.write(`printf '%s' '${b64}' | base64 -d > /etc/motd 2>/dev/null; clear; motd\n`);
+        }
 
         void vm.exited.then(() => {
           if (!disposed) setStatus('exited');
